@@ -3,6 +3,7 @@ local Library = {}
 local TweenService = game:GetService('TweenService')
 local UserInputService = game:GetService('UserInputService')
 local Players = game:GetService('Players')
+local StarterGui = game:GetService('StarterGui')
 
 local Theme = {
 	Background = Color3.fromRGB(14, 14, 19),
@@ -79,6 +80,54 @@ local function Run(callback, ...)
 	end
 end
 
+local function Notify(title, text)
+	task.spawn(function()
+		-- SetCore can fail if Roblox's core scripts are not ready yet, so retry
+		for _ = 1, 10 do
+			local ok = pcall(function()
+				StarterGui:SetCore('SendNotification', {
+					Title = title,
+					Text = text,
+					Duration = 8,
+					Button1 = 'OK'
+				})
+			end)
+
+			if ok then
+				return
+			end
+
+			task.wait(0.5)
+		end
+	end)
+end
+
+-- Removes every existing VantaUI, whether it is in CoreGui or PlayerGui
+local function RemoveOld()
+	local containers = {}
+
+	pcall(function()
+		table.insert(containers, game:GetService('CoreGui'))
+	end)
+
+	local player = Players.LocalPlayer
+	local playerGui = player and player:FindFirstChildOfClass('PlayerGui')
+
+	if playerGui then
+		table.insert(containers, playerGui)
+	end
+
+	for _, container in ipairs(containers) do
+		pcall(function()
+			for _, child in ipairs(container:GetChildren()) do
+				if child.Name == 'VantaUI' then
+					child:Destroy()
+				end
+			end
+		end)
+	end
+end
+
 local function IsPress(input)
 	return input.UserInputType == Enum.UserInputType.MouseButton1
 		or input.UserInputType == Enum.UserInputType.Touch
@@ -150,11 +199,7 @@ function Library:CreateWindow(options)
 	end
 
 	local parent = GetGuiParent()
-	local old = parent:FindFirstChild('VantaUI')
-
-	if old then
-		old:Destroy()
-	end
+	RemoveOld()
 
 	local gui = Create('ScreenGui', {
 		Name = 'VantaUI',
@@ -319,7 +364,7 @@ function Library:CreateWindow(options)
 		minimize.Text = minimized and '+' or '−'
 	end)
 
-	local toggleKey = options.ToggleKey or Enum.KeyCode.RightShift
+	local toggleKey = options.ToggleKey or Enum.KeyCode.K
 
 	Connect(UserInputService.InputBegan, function(input, processed)
 		if not processed and input.KeyCode == toggleKey then
@@ -831,6 +876,12 @@ function Library:CreateWindow(options)
 	end
 
 	Connect(close.MouseButton1Click, function()
+		gui.Enabled = false
+		Notify(options.Title or 'Vanta', "Press '" .. toggleKey.Name .. "' to open")
+	end)
+
+	-- Also clean up if a newer copy of the script removes this window
+	Connect(gui.Destroying, function()
 		window:Destroy()
 	end)
 
