@@ -31,6 +31,7 @@ local stats = {
 	reach = 4,
 	diveCooldown = 3,
 	antiPumpkin = false,
+	revealStreaks = false,
 }
 
 local playerGui = player:WaitForChild('PlayerGui')
@@ -90,6 +91,15 @@ gameTAB:CreateToggle({
 	end
 })
 
+gameTAB:CreateToggle({
+	Name = 'Reveal Streaks',
+	Description = 'Reveal streaks of all players.',
+	Default = false,
+	Callback = function(value)
+		stats['revealStreaks'] = value
+	end
+})
+
 antiPumpkin:Share(gameTAB)
 
 reach:Share(gameTAB)
@@ -120,7 +130,7 @@ window:Connect(runservice.RenderStepped, function()
 	if humanoid then
 		humanoid.WalkSpeed = stats['walkspeed']
 	end
-	
+
 	-- ANTI PUMPKIN
 	if playerGui:FindFirstChild('ScreenGui_PumpkinOverlay') then
 		playerGui.ScreenGui_PumpkinOverlay.Enabled = false
@@ -131,7 +141,7 @@ window:Connect(runservice.RenderStepped, function()
 	if character and character:FindFirstChild('AbilityPumpkin') then
 		character.AbilityPumpkin:Destroy()
 	end
-	
+
 	-- ESP
 	if not espFolder or espFolder.Parent ~= playerGui then
 		espFolder = window:Add(Instance.new('Folder'))
@@ -152,7 +162,7 @@ window:Connect(runservice.RenderStepped, function()
 			if stats['esp'] and otherCharacter and otherCharacter:FindFirstChild('HumanoidRootPart') then
 				local highlight = espFolder:FindFirstChild(other.Name)
 				local parts = #otherCharacter:GetDescendants()
-				
+
 				if highlight and (highlight.Adornee ~= otherCharacter or highlight:GetAttribute('Parts') ~= parts) then
 					highlight:Destroy()
 					highlight = nil
@@ -179,6 +189,11 @@ window:Connect(runservice.RenderStepped, function()
 				if prompt and prompt:IsA('ProximityPrompt') then
 					prompt.MaxActivationDistance = stats['reach']
 				end
+			end
+			
+			if otherCharacter and otherCharacter:FindFirstChild('Head') and otherCharacter:FindFirstChild('Head'):FindFirstChild('BillboardGui') then
+				otherCharacter.Head.BillboardGui.Frame.Stats.Streak.Visible = stats['showStats']
+				otherCharacter.Head.BillboardGui.Frame.Stats.Streak.Text = `🔥 {other:GetAttribute('Winstreak')}`
 			end
 		end
 	end
