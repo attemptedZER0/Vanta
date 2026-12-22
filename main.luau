@@ -3043,6 +3043,61 @@ function Library:CreateWindow(options)
 		Refresh()
 	end)
 
+	-- divider, then the Discord invite
+	local divide = Box(panel, UDim2.new(1, 0, 0, 13), nil, false)
+	divide.LayoutOrder = 9
+	Box(divide, UDim2.new(1, -16, 0, 1), UDim2.new(0, 8, 0.5, 0), Theme.Border)
+
+	local discord = TextButtonIn(panel, 'Join our Discord', UDim2.new(1, 0, 0, 36))
+	discord.LayoutOrder = 10
+	discord.TextSize = 12
+	discord.BackgroundColor3 = Color3.fromRGB(88, 101, 242)
+	local joining = false
+	Connect(discord.MouseButton1Click, function()
+		if joining then
+			return
+		end
+		joining = true
+
+		local code = 'DgGB4CTnd9'
+		local link = 'https://discord.gg/' .. code
+		local clipboard = setclipboard or toclipboard
+		local copied = clipboard ~= nil and pcall(clipboard, link)
+
+		local opened = false
+		local send = request or http_request or (syn and syn.request) or (http and http.request)
+		if send then
+			local body = HttpService:JSONEncode({
+				cmd = 'INVITE_BROWSER',
+				args = { code = code },
+				nonce = HttpService:GenerateGUID(false)
+			})
+			-- Discord listens on the first free port in this range
+			for port = 6463, 6472 do
+				local ok, response = pcall(send, {
+					Url = 'http://127.0.0.1:' .. port .. '/rpc?v=1',
+					Method = 'POST',
+					Headers = { ['Content-Type'] = 'application/json', Origin = 'https://discord.com' },
+					Body = body
+				})
+				if ok and type(response) == 'table' and response.StatusCode == 200 then
+					opened = true
+					break
+				end
+			end
+		end
+
+		window:Message({
+			Title = 'Discord',
+			Text = opened and 'Check your Discord app to accept the invite'
+				or copied and 'Invite link copied, paste it into your browser'
+				or 'Join at ' .. link,
+			Type = opened and 'success' or 'warning',
+			Duration = 6
+		})
+		joining = false
+	end)
+
 	-- the profile card opens and closes the page
 	local profileButton = Button(profile)
 	profileButton.ZIndex = 3
