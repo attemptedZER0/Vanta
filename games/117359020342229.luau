@@ -12,7 +12,6 @@ local library = loadstring(game:HttpGet(
 
 local window = library:CreateWindow({
 	Title = 'VANTA - Flying Tesla Roadster (2026)',
-	Size = UDim2.fromOffset(520, 380),
 })
 
 -- TABS --
