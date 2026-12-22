@@ -19,13 +19,129 @@ local Theme = {
 	Border = Color3.fromRGB(44, 44, 60)
 }
 
--- options.Theme = one of these names, or a table that overrides any Theme colour
-local Presets = {
-	Violet = { Accent = Color3.fromRGB(139, 108, 255), AccentAlt = Color3.fromRGB(196, 112, 255) },
-	Ocean = { Accent = Color3.fromRGB(58, 142, 255), AccentAlt = Color3.fromRGB(70, 214, 232) },
-	Ember = { Accent = Color3.fromRGB(255, 122, 66), AccentAlt = Color3.fromRGB(255, 184, 76) },
-	Rose = { Accent = Color3.fromRGB(240, 82, 140), AccentAlt = Color3.fromRGB(255, 134, 170) },
-	Mint = { Accent = Color3.fromRGB(46, 190, 136), AccentAlt = Color3.fromRGB(110, 226, 170) }
+-- options.Theme = one of these names, or a table that overrides any Theme colour.
+-- Users can also pick one in Vanta Settings (click the profile picture).
+local PresetOrder = { 'Violet', 'Ocean', 'Ember', 'Rose', 'Mint', 'Crimson', 'Gold', 'Sunset', 'Mono', 'Midnight' }
+local Presets = {}
+Presets.Violet = {
+	Accent = Color3.fromRGB(139, 108, 255),
+	AccentAlt = Color3.fromRGB(196, 112, 255),
+	Background = Color3.fromRGB(15, 15, 21),
+	Secondary = Color3.fromRGB(20, 20, 28),
+	Element = Color3.fromRGB(25, 25, 35),
+	Hover = Color3.fromRGB(32, 32, 45),
+	Input = Color3.fromRGB(42, 42, 57),
+	Border = Color3.fromRGB(44, 44, 60),
+	Muted = Color3.fromRGB(148, 148, 170),
+	Text = Color3.fromRGB(240, 240, 247)
+}
+Presets.Ocean = {
+	Accent = Color3.fromRGB(58, 142, 255),
+	AccentAlt = Color3.fromRGB(70, 214, 232),
+	Background = Color3.fromRGB(11, 16, 24),
+	Secondary = Color3.fromRGB(15, 22, 33),
+	Element = Color3.fromRGB(20, 29, 43),
+	Hover = Color3.fromRGB(27, 39, 57),
+	Input = Color3.fromRGB(37, 52, 74),
+	Border = Color3.fromRGB(38, 54, 77),
+	Muted = Color3.fromRGB(137, 156, 180),
+	Text = Color3.fromRGB(240, 240, 247)
+}
+Presets.Ember = {
+	Accent = Color3.fromRGB(255, 122, 66),
+	AccentAlt = Color3.fromRGB(255, 184, 76),
+	Background = Color3.fromRGB(20, 15, 13),
+	Secondary = Color3.fromRGB(28, 20, 17),
+	Element = Color3.fromRGB(36, 26, 22),
+	Hover = Color3.fromRGB(48, 34, 28),
+	Input = Color3.fromRGB(63, 45, 36),
+	Border = Color3.fromRGB(66, 47, 38),
+	Muted = Color3.fromRGB(178, 153, 140),
+	Text = Color3.fromRGB(240, 240, 247)
+}
+Presets.Rose = {
+	Accent = Color3.fromRGB(240, 82, 140),
+	AccentAlt = Color3.fromRGB(255, 134, 170),
+	Background = Color3.fromRGB(21, 14, 19),
+	Secondary = Color3.fromRGB(29, 19, 26),
+	Element = Color3.fromRGB(37, 24, 33),
+	Hover = Color3.fromRGB(49, 31, 44),
+	Input = Color3.fromRGB(64, 41, 57),
+	Border = Color3.fromRGB(67, 43, 60),
+	Muted = Color3.fromRGB(178, 143, 165),
+	Text = Color3.fromRGB(240, 240, 247)
+}
+Presets.Mint = {
+	Accent = Color3.fromRGB(46, 190, 136),
+	AccentAlt = Color3.fromRGB(110, 226, 170),
+	Background = Color3.fromRGB(11, 18, 17),
+	Secondary = Color3.fromRGB(15, 25, 23),
+	Element = Color3.fromRGB(20, 33, 30),
+	Hover = Color3.fromRGB(27, 44, 40),
+	Input = Color3.fromRGB(36, 58, 52),
+	Border = Color3.fromRGB(38, 61, 55),
+	Muted = Color3.fromRGB(134, 167, 157),
+	Text = Color3.fromRGB(240, 240, 247)
+}
+Presets.Crimson = {
+	Accent = Color3.fromRGB(224, 52, 72),
+	AccentAlt = Color3.fromRGB(255, 100, 90),
+	Background = Color3.fromRGB(17, 11, 13),
+	Secondary = Color3.fromRGB(25, 15, 18),
+	Element = Color3.fromRGB(33, 20, 23),
+	Hover = Color3.fromRGB(45, 26, 30),
+	Input = Color3.fromRGB(60, 34, 40),
+	Border = Color3.fromRGB(63, 36, 42),
+	Muted = Color3.fromRGB(172, 137, 142),
+	Text = Color3.fromRGB(240, 240, 247)
+}
+Presets.Gold = {
+	Accent = Color3.fromRGB(214, 162, 40),
+	AccentAlt = Color3.fromRGB(245, 208, 92),
+	Background = Color3.fromRGB(17, 16, 12),
+	Secondary = Color3.fromRGB(24, 22, 16),
+	Element = Color3.fromRGB(32, 29, 21),
+	Hover = Color3.fromRGB(43, 39, 28),
+	Input = Color3.fromRGB(57, 52, 37),
+	Border = Color3.fromRGB(60, 54, 39),
+	Muted = Color3.fromRGB(170, 162, 138),
+	Text = Color3.fromRGB(240, 240, 247)
+}
+Presets.Sunset = {
+	Accent = Color3.fromRGB(255, 94, 124),
+	AccentAlt = Color3.fromRGB(255, 166, 82),
+	Background = Color3.fromRGB(22, 14, 28),
+	Secondary = Color3.fromRGB(30, 19, 38),
+	Element = Color3.fromRGB(39, 25, 49),
+	Hover = Color3.fromRGB(51, 33, 63),
+	Input = Color3.fromRGB(66, 43, 80),
+	Border = Color3.fromRGB(70, 46, 84),
+	Muted = Color3.fromRGB(176, 148, 184),
+	Text = Color3.fromRGB(240, 240, 247)
+}
+Presets.Mono = {
+	Accent = Color3.fromRGB(130, 140, 162),
+	AccentAlt = Color3.fromRGB(188, 196, 214),
+	Background = Color3.fromRGB(14, 14, 15),
+	Secondary = Color3.fromRGB(20, 20, 22),
+	Element = Color3.fromRGB(27, 27, 30),
+	Hover = Color3.fromRGB(36, 36, 40),
+	Input = Color3.fromRGB(48, 48, 53),
+	Border = Color3.fromRGB(51, 51, 57),
+	Muted = Color3.fromRGB(152, 152, 160),
+	Text = Color3.fromRGB(240, 240, 247)
+}
+Presets.Midnight = {
+	Accent = Color3.fromRGB(86, 120, 255),
+	AccentAlt = Color3.fromRGB(160, 90, 255),
+	Background = Color3.fromRGB(2, 2, 4),
+	Secondary = Color3.fromRGB(8, 8, 12),
+	Element = Color3.fromRGB(13, 13, 19),
+	Hover = Color3.fromRGB(21, 21, 31),
+	Input = Color3.fromRGB(31, 31, 45),
+	Border = Color3.fromRGB(33, 33, 48),
+	Muted = Color3.fromRGB(132, 134, 160),
+	Text = Color3.fromRGB(240, 240, 247)
 }
 
 local White = Color3.new(1, 1, 1)
@@ -482,6 +598,7 @@ local function CreateBackdrop(main, width, height, count, scale, Connect, adapti
 		end
 	end)
 
+	local limit = #particles
 	local active = #particles
 	local lineCap = #lines
 	local frames, elapsed = 0, 0
@@ -540,9 +657,9 @@ local function CreateBackdrop(main, width, height, count, scale, Connect, adapti
 			local rate = frames / elapsed
 			frames, elapsed = 0, 0
 			if rate < 40 then
-				active = math.max(math.min(10, #particles), math.floor(active * 0.7))
+				active = math.max(math.min(10, limit), math.floor(active * 0.7))
 			elseif rate > 52 then
-				active = math.min(#particles, active + 3)
+				active = math.min(limit, active + 3)
 			end
 			lineCap = math.min(#lines, math.floor(active * 1.5))
 			for index, p in ipairs(particles) do
@@ -551,7 +668,7 @@ local function CreateBackdrop(main, width, height, count, scale, Connect, adapti
 		end
 
 		untilComet = untilComet - step
-		if untilComet <= 0 and active == #particles then
+		if untilComet <= 0 and active == limit then
 			untilComet = 3 + math.random() * 4
 			local x, y = math.random(50, width - 200), math.random(30, height - 110)
 			comet.Position = UDim2.fromOffset(x, y)
@@ -606,7 +723,16 @@ local function CreateBackdrop(main, width, height, count, scale, Connect, adapti
 		end
 	end)
 
-	return { layer = layer, Blast = Blast }
+	local function SetAmount(amount)
+		limit = math.min(amount, #particles)
+		active = limit
+		lineCap = math.min(#lines, math.floor(limit * 1.5))
+		for index, p in ipairs(particles) do
+			p.dot.Visible = index <= limit
+		end
+	end
+
+	return { layer = layer, Blast = Blast, SetAmount = SetAmount }
 end
 
 -- Library:Message('text') or Library:Message({ Title, Text, Type, Buttons, Duration })
@@ -713,23 +839,36 @@ function Library:Message(config)
 	return { Close = Dismiss }
 end
 
+local ThemeKeys = { 'Background', 'Secondary', 'Element', 'Hover', 'Input', 'Accent', 'AccentAlt',
+	'Text', 'Muted', 'Border' }
+
+-- Live theme switching finds colours by value, so no two theme colours may be identical
+local function ApplyPalette(palette)
+	for key, color in pairs(palette) do
+		Theme[key] = color
+	end
+	local used = { ['#FFFFFF'] = true, ['#000000'] = true }
+	for _, key in ipairs(ThemeKeys) do
+		local color = Theme[key]
+		while used[ToHex(color)] do
+			local blue = math.floor(color.B * 255 + 0.5)
+			color = Color3.fromRGB(math.floor(color.R * 255 + 0.5), math.floor(color.G * 255 + 0.5),
+				(blue + 255) % 256)
+		end
+		Theme[key] = color
+		used[ToHex(color)] = true
+	end
+end
+
 function Library:CreateWindow(options)
 	options = options or {}
 
-	local chosen = options.Theme
-	if type(chosen) == 'string' then
-		chosen = Presets[chosen]
-	end
-	for key, color in pairs(chosen or Presets.Violet) do
-		Theme[key] = color
-	end
-
 	-- options.Effects = false turns the animated extras off
 	-- options.Particles = number of particles (default 30), or false for none
-	local effects = options.Effects ~= false
-	local particleCount = 0
-	if effects and options.Particles ~= false then
-		particleCount = math.clamp(tonumber(options.Particles) or 30, 0, 60)
+	local animated = options.Effects ~= false -- looping ambient animations
+	local defaultParticles = 0
+	if animated and options.Particles ~= false then
+		defaultParticles = math.clamp(tonumber(options.Particles) or 30, 0, 60)
 	end
 
 	local connections = {}
@@ -773,6 +912,28 @@ function Library:CreateWindow(options)
 	local saving = options.Save ~= false
 	local settings = saving and LoadSettings() or {}
 	local dirty, queued = false, false
+
+	-- choices made in Vanta Settings
+	local prefs = type(settings.__vanta) == 'table' and settings.__vanta or {}
+
+	-- the theme the script asked for, used until the user picks another
+	local basePalette = table.clone(Presets.Violet)
+	local requested = options.Theme
+	if type(requested) == 'string' then
+		requested = Presets[requested]
+	end
+	for key, color in pairs(requested or {}) do
+		basePalette[key] = color
+	end
+	ApplyPalette(Presets[prefs.theme] or basePalette)
+
+	local effects = animated -- click and hover effects
+	if type(prefs.effects) == 'boolean' then
+		effects = prefs.effects
+	end
+	local particleAmount = math.clamp(tonumber(prefs.particles) or defaultParticles, 0, 60)
+	local userScale = math.clamp(tonumber(prefs.size) or 1, 0.8, 1.2)
+	local repaints = {} -- things to redraw after a theme change
 
 	local function Flush()
 		if saving and dirty then
@@ -839,8 +1000,8 @@ function Library:CreateWindow(options)
 		glow.Visible = false
 		local halo = Stroke(glow, Theme.Accent, layer[2])
 		halo.Thickness = layer[1]
-		if effects then
-			Loop(halo, { Transparency = math.min(layer[2] + 0.07, 1), Color = Theme.AccentAlt }, 2.6, true)
+		if animated then
+			Loop(halo, { Transparency = math.min(layer[2] + 0.07, 1) }, 2.6, true)
 		end
 
 		local function Follow()
@@ -861,25 +1022,21 @@ function Library:CreateWindow(options)
 		if screen.X <= 0 or width <= 0 or height <= 0 then
 			return 1
 		end
-		return math.clamp(math.min((screen.X - 20) / width, (screen.Y - 20) / height), 0.3, 1)
+		return math.clamp(math.min((screen.X - 20) / width, (screen.Y - 20) / height, userScale), 0.3, 1.2)
 	end
 	scale.Scale = FitScale()
 	Connect(gui:GetPropertyChangedSignal('AbsoluteSize'), function()
 		scale.Scale = FitScale()
 	end)
 
-	local backdrop
-	if particleCount > 0 then
-		backdrop = CreateBackdrop(main, width, height, particleCount, scale, Connect, options.AutoQuality ~= false)
-	end
+	local backdrop = CreateBackdrop(main, width, height, 60, scale, Connect, options.AutoQuality ~= false)
+	backdrop.SetAmount(particleAmount)
+	backdrop.layer.Visible = particleAmount > 0
 
 	-- Ripple where a button was pressed
 	local function Ripples(hitbox, target)
-		if not effects then
-			return
-		end
 		Connect(hitbox.InputBegan, function(input)
-			if IsPress(input) and scale.Scale > 0 then
+			if effects and IsPress(input) and scale.Scale > 0 then
 				local offset = (Vector2.new(input.Position.X, input.Position.Y) - target.AbsolutePosition) / scale.Scale
 				Ripple(target, offset.X, offset.Y)
 			end
@@ -894,7 +1051,7 @@ function Library:CreateWindow(options)
 	Gradient(mark).Rotation = 45
 	local letter = Label(mark, string.upper(string.sub(options.Title or 'Vanta', 1, 1)), 15, White, Enum.Font.GothamBlack)
 	letter.TextXAlignment = Enum.TextXAlignment.Center
-	if effects then
+	if animated then
 		local pulse = Stroke(mark, Theme.Accent, 0.35)
 		pulse.Thickness = 1
 		Loop(pulse, { Thickness = 5, Transparency = 0.95 }, 1.4, true)
@@ -903,7 +1060,7 @@ function Library:CreateWindow(options)
 	local title = Label(topbar, options.Title or 'Vanta', 14, Theme.Text, Enum.Font.GothamBold)
 	title.Position = UDim2.fromOffset(52, 10)
 	title.Size = UDim2.new(1, -330, 0, 18)
-	if effects then
+	if animated then
 		title.TextColor3 = White
 		local flow = Create('UIGradient', {
 			Color = ColorSequence.new({
@@ -946,8 +1103,8 @@ function Library:CreateWindow(options)
 
 	-- Everything under the top bar has a fixed height, so minimising just clips it
 	local body = Box(main, UDim2.new(1, 0, 0, height - topHeight), UDim2.fromOffset(0, topHeight), false)
-	local divider = Box(body, UDim2.new(1, 0, 0, 1), nil, effects and White or Theme.Border)
-	if effects then
+	local divider = Box(body, UDim2.new(1, 0, 0, 1), nil, animated and White or Theme.Border)
+	if animated then
 		local beam = Create('UIGradient', {
 			Color = ColorSequence.new({
 				ColorSequenceKeypoint.new(0, Theme.Border),
@@ -1049,13 +1206,13 @@ function Library:CreateWindow(options)
 	local avatarRing = Stroke(avatar, White)
 	avatarRing.Thickness = 1.5
 	local ringLight = Gradient(avatarRing)
-	if effects then
+	if animated then
 		Loop(ringLight, { Rotation = 360 }, 3, false, Enum.EasingStyle.Linear)
 	end
 
 	local displayName = Label(profile, localPlayer.DisplayName, 11, Theme.Text, Enum.Font.GothamBold)
 	displayName.Position = UDim2.fromOffset(48, 9)
-	displayName.Size = UDim2.new(1, -52, 0, 15)
+	displayName.Size = UDim2.new(1, -68, 0, 15)
 
 	local fps = Label(profile, '-- FPS', 10, Theme.Muted, Enum.Font.Gotham)
 	fps.Position = UDim2.fromOffset(48, 25)
@@ -1086,6 +1243,8 @@ function Library:CreateWindow(options)
 	local window = {}
 	local currentTab
 	local minimized, ready, hidden, destroyed = false, false, false, false
+	local settingsOpen = false
+	local CloseSettings
 	local listening = false -- true while a keybind is waiting for a key
 	local dismissKeyPopup
 	local toggleKey = options.ToggleKey or Enum.KeyCode.K
@@ -1117,9 +1276,7 @@ function Library:CreateWindow(options)
 		Tween(ring, { Size = UDim2.fromOffset(half.X * 2 + 70, half.Y * 2 + 70) }, 0.6)
 		Tween(stroke, { Transparency = 1, Thickness = 1, Color = Theme.AccentAlt }, 0.6)
 		task.delay(0.65, ring.Destroy, ring)
-		if backdrop then
-			backdrop.Blast(width / 2, height / 2, 100)
-		end
+		backdrop.Blast(width / 2, height / 2, 100)
 	end
 
 	local function SetHidden(state)
@@ -1152,11 +1309,9 @@ function Library:CreateWindow(options)
 			return
 		end
 		minimized = not minimized
-		search.Visible = not minimized
+		search.Visible = not minimized and not settingsOpen
 		-- rotated lines ignore clipping, so hide the backdrop while minimised
-		if backdrop then
-			backdrop.layer.Visible = not minimized
-		end
+		backdrop.layer.Visible = not minimized and particleAmount > 0
 		Tween(main, { Size = minimized and UDim2.fromOffset(width, topHeight) or size }, 0.25)
 		minimize.Text = minimized and '+' or '−'
 	end)
@@ -1273,6 +1428,9 @@ function Library:CreateWindow(options)
 
 		-- light sweeps down the rows one after another
 		function this.Sweep()
+			if not effects then
+				return
+			end
 			local shown = 0
 			for _, row in ipairs(this.rows) do
 				if not row.plain and row.frame.Visible then
@@ -1309,6 +1467,9 @@ function Library:CreateWindow(options)
 		end
 
 		local function Select()
+			if CloseSettings then
+				CloseSettings()
+			end
 			if currentTab == this then
 				return
 			end
@@ -1344,7 +1505,7 @@ function Library:CreateWindow(options)
 			frame.ClipsDescendants = true
 			frame.LayoutOrder = order
 			-- slightly see-through so the particles show behind it
-			frame.BackgroundTransparency = backdrop and 0.2 or 0
+			frame.BackgroundTransparency = 0.2
 			local outline = Stroke(frame)
 			local accentBar
 			if not plain then
@@ -1353,13 +1514,16 @@ function Library:CreateWindow(options)
 				Gradient(accentBar).Rotation = 90
 			end
 			lastElement = frame
-			if effects and not plain then
+			if not plain then
 				Connect(frame.MouseEnter, function()
+					if not effects then
+						return
+					end
 					spotlight.Parent = frame
 					spotlight.Visible = false
 				end)
 				Connect(frame.InputChanged, function(input)
-					if spotlight.Parent == frame and scale.Scale > 0
+					if effects and spotlight.Parent == frame and scale.Scale > 0
 						and input.UserInputType == Enum.UserInputType.MouseMovement then
 						local offset = (Vector2.new(input.Position.X, input.Position.Y)
 							- frame.AbsolutePosition) / scale.Scale
@@ -2011,6 +2175,7 @@ function Library:CreateWindow(options)
 				Paint()
 			end
 			Paint()
+			table.insert(repaints, Paint)
 			local group = JoinGroup(config, value, Show)
 
 			local function Commit()
@@ -2091,6 +2256,316 @@ function Library:CreateWindow(options)
 		return tab
 	end
 
+	-- ============ Vanta Settings (click the profile picture) ============
+
+	local function SavePref(key, value)
+		prefs[key] = value
+		Remember('__vanta', prefs)
+	end
+
+	local function Retheme(palette)
+		local old = table.clone(Theme)
+		ApplyPalette(palette)
+		local map = {}
+		for key, color in pairs(old) do
+			map[ToHex(color)] = Theme[key]
+		end
+
+		local function Swap(object, property)
+			local replacement = map[ToHex(object[property])]
+			if replacement then
+				object[property] = replacement
+			end
+		end
+
+		local function Recolor(object)
+			if object:GetAttribute('VantaKeep') then
+				return
+			end
+			if object:IsA('GuiObject') then
+				Swap(object, 'BackgroundColor3')
+				if object:IsA('TextLabel') or object:IsA('TextButton') or object:IsA('TextBox') then
+					Swap(object, 'TextColor3')
+				end
+				if object:IsA('TextBox') then
+					Swap(object, 'PlaceholderColor3')
+				end
+				if object:IsA('ScrollingFrame') then
+					Swap(object, 'ScrollBarImageColor3')
+				end
+			elseif object:IsA('UIStroke') then
+				Swap(object, 'Color')
+			elseif object:IsA('UIGradient') then
+				local points = {}
+				for _, point in ipairs(object.Color.Keypoints) do
+					table.insert(points, ColorSequenceKeypoint.new(point.Time, map[ToHex(point.Value)] or point.Value))
+				end
+				object.Color = ColorSequence.new(points)
+			end
+		end
+
+		for _, object in ipairs(gui:GetDescendants()) do
+			Recolor(object)
+		end
+		-- the spotlight may not be parented to a row right now
+		for _, object in ipairs(spotlight:GetDescendants()) do
+			Recolor(object)
+		end
+		for _, repaint in ipairs(repaints) do
+			repaint()
+		end
+	end
+
+	local panel = Create('ScrollingFrame', {
+		Size = content.Size,
+		Position = content.Position,
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 3,
+		ScrollBarImageColor3 = Theme.Accent,
+		CanvasSize = UDim2.new(),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		Visible = false
+	}, body)
+	Create('UIListLayout', { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, panel)
+	Create('UIPadding', {
+		PaddingTop = UDim.new(0, 4),
+		PaddingLeft = UDim.new(0, 4),
+		PaddingRight = UDim.new(0, 9),
+		PaddingBottom = UDim.new(0, 8)
+	}, panel)
+
+	local refreshers = {}
+	local function Refresh()
+		for _, refresh in ipairs(refreshers) do
+			refresh()
+		end
+	end
+
+	local function Card(order, cardHeight)
+		local card = Box(panel, UDim2.new(1, 0, 0, cardHeight), nil, Theme.Element, 9)
+		card.BackgroundTransparency = 0.15
+		card.LayoutOrder = order
+		card.ClipsDescendants = true
+		Stroke(card)
+		return card
+	end
+
+	local function TextButtonIn(parent, text, size, position)
+		local button = Button(parent, size, position)
+		button.BackgroundTransparency = 0
+		button.BackgroundColor3 = Theme.Input
+		button.Text = text
+		button.TextColor3 = Theme.Text
+		button.TextSize = 11
+		button.Font = Enum.Font.GothamBold
+		Corner(button, 7)
+		Ripples(button, button)
+		button.ClipsDescendants = true
+		return button
+	end
+
+	local header = Box(panel, UDim2.new(1, 0, 0, 30), nil, false)
+	header.LayoutOrder = 1
+	local heading = Label(header, 'Vanta Settings', 15, Theme.Text, Enum.Font.GothamBlack)
+	heading.Position = UDim2.fromOffset(4, 0)
+	local done = TextButtonIn(header, 'Done', UDim2.fromOffset(60, 24), UDim2.new(1, -60, 0, 3))
+
+	-- theme cards
+	local themeCard = Card(2, 34 + math.ceil(#PresetOrder / 3) * 40)
+	local themeTitle = Label(themeCard, 'Theme', 12, Theme.Muted, Enum.Font.GothamBold)
+	themeTitle.Position = UDim2.fromOffset(12, 6)
+	themeTitle.Size = UDim2.new(1, -24, 0, 20)
+	local grid = Box(themeCard, UDim2.new(1, -20, 1, -38), UDim2.fromOffset(10, 30), false)
+	Create('UIGridLayout', {
+		CellSize = UDim2.new(1 / 3, -5, 0, 34),
+		CellPadding = UDim2.fromOffset(6, 6),
+		SortOrder = Enum.SortOrder.LayoutOrder
+	}, grid)
+
+	for index, name in ipairs(PresetOrder) do
+		local palette = Presets[name]
+		local choice = TextButtonIn(grid, '')
+		choice.LayoutOrder = index
+		local outline = Stroke(choice, Theme.Accent, 1)
+		outline.Thickness = 1.5
+
+		local preview = Box(choice, UDim2.fromOffset(22, 22), UDim2.fromOffset(6, 6), White, 22)
+		preview:SetAttribute('VantaKeep', true)
+		Create('UIGradient', {
+			Color = ColorSequence.new(palette.Accent, palette.AccentAlt),
+			Rotation = 45
+		}, preview):SetAttribute('VantaKeep', true)
+
+		local caption = Label(choice, name, 11, Theme.Text, Enum.Font.GothamBold)
+		caption.Position = UDim2.fromOffset(35, 0)
+		caption.Size = UDim2.new(1, -38, 1, 0)
+
+		table.insert(refreshers, function()
+			outline.Transparency = prefs.theme == name and 0 or 1
+		end)
+		Connect(choice.MouseButton1Click, function()
+			Retheme(palette)
+			SavePref('theme', name)
+			Refresh()
+			Shockwave()
+		end)
+	end
+
+	-- a row with a title and a few options on the right
+	local function Choices(order, title, list, get, set)
+		local card = Card(order, 42)
+		local label = Label(card, title, 12)
+		label.Position = UDim2.fromOffset(12, 0)
+		label.Size = UDim2.new(0, 130, 1, 0)
+		for index, info in ipairs(list) do
+			local choice = TextButtonIn(card, info[1], UDim2.fromOffset(56, 26),
+				UDim2.new(1, -10 - (#list - index + 1) * 60 + 4, 0, 8))
+			table.insert(refreshers, function()
+				choice.BackgroundColor3 = get() == info[2] and Theme.Accent or Theme.Input
+			end)
+			Connect(choice.MouseButton1Click, function()
+				set(info[2])
+				Refresh()
+			end)
+		end
+	end
+
+	local function SetParticles(amount)
+		particleAmount = amount
+		backdrop.SetAmount(amount)
+		backdrop.layer.Visible = amount > 0 and not minimized
+	end
+
+	local function SetEffects(state)
+		effects = state
+		if not state then
+			spotlight.Visible = false
+		end
+	end
+
+	local function SetSize(value)
+		userScale = value
+		scale.Scale = FitScale()
+	end
+
+	Choices(3, 'Particles', { { 'Off', 0 }, { 'Low', 14 }, { 'Normal', 30 }, { 'High', 50 } }, function()
+		return particleAmount
+	end, function(amount)
+		SetParticles(amount)
+		SavePref('particles', amount)
+	end)
+
+	Choices(4, 'Click effects', { { 'Off', false }, { 'On', true } }, function()
+		return effects
+	end, function(state)
+		SetEffects(state)
+		SavePref('effects', state)
+	end)
+
+	Choices(5, 'Menu size', { { 'Small', 0.85 }, { 'Normal', 1 }, { 'Large', 1.15 } }, function()
+		return userScale
+	end, function(value)
+		SetSize(value)
+		SavePref('size', value)
+	end)
+
+	-- menu key
+	local defaultKey = toggleKey
+	if type(prefs.key) == 'string' then
+		pcall(function()
+			toggleKey = Enum.KeyCode[prefs.key]
+		end)
+	end
+	local keyCard = Card(6, 42)
+	local keyLabel = Label(keyCard, 'Menu key', 12)
+	keyLabel.Position = UDim2.fromOffset(12, 0)
+	keyLabel.Size = UDim2.new(0, 130, 1, 0)
+	local keyButton = TextButtonIn(keyCard, toggleKey.Name, UDim2.fromOffset(100, 26), UDim2.new(1, -110, 0, 8))
+	local waitingForKey = false
+	Connect(keyButton.MouseButton1Click, function()
+		waitingForKey, listening = true, true
+		keyButton.Text = 'Press a key'
+	end)
+	Connect(UserInputService.InputBegan, function(input)
+		if waitingForKey and input.UserInputType == Enum.UserInputType.Keyboard then
+			waitingForKey = false
+			task.defer(function()
+				listening = false
+			end)
+			if input.KeyCode.Name ~= 'Escape' then
+				toggleKey = input.KeyCode
+				SavePref('key', toggleKey.Name)
+			end
+			keyButton.Text = toggleKey.Name
+		end
+	end)
+
+	local reset = TextButtonIn(panel, 'Reset to defaults', UDim2.new(1, 0, 0, 32))
+	reset.LayoutOrder = 7
+	Connect(reset.MouseButton1Click, function()
+		table.clear(prefs)
+		Remember('__vanta', prefs)
+		Retheme(basePalette)
+		SetParticles(defaultParticles)
+		SetEffects(animated)
+		SetSize(1)
+		toggleKey = defaultKey
+		keyButton.Text = toggleKey.Name
+		Refresh()
+	end)
+
+	-- the profile card opens and closes the page
+	local profileButton = Button(profile)
+	profileButton.ZIndex = 3
+	local gear = Label(profile, '⚙', 13, Theme.Muted)
+	gear.Position = UDim2.new(1, -18, 0, 4)
+	gear.Size = UDim2.fromOffset(14, 14)
+	local profileOutline = Stroke(avatar, Theme.Accent, 1)
+
+	CloseSettings = function()
+		if not settingsOpen then
+			return
+		end
+		settingsOpen = false
+		-- stop waiting for a key if the page is closed first
+		if waitingForKey then
+			waitingForKey, listening = false, false
+			keyButton.Text = toggleKey.Name
+		end
+		panel.Visible = false
+		content.Visible = true
+		search.Visible = not minimized
+		Tween(gear, { Rotation = 0, TextColor3 = Theme.Muted }, 0.3)
+	end
+
+	Connect(profileButton.MouseEnter, function()
+		Tween(profileOutline, { Transparency = 0 })
+		Tween(gear, { TextColor3 = Theme.Accent })
+	end)
+	Connect(profileButton.MouseLeave, function()
+		Tween(profileOutline, { Transparency = 1 })
+		Tween(gear, { TextColor3 = settingsOpen and Theme.Accent or Theme.Muted })
+	end)
+	Connect(profileButton.MouseButton1Click, function()
+		if settingsOpen then
+			CloseSettings()
+			return
+		end
+		settingsOpen = true
+		Refresh()
+		content.Visible = false
+		search.Visible = false
+		panel.Visible = true
+		panel.Position = content.Position + UDim2.fromOffset(0, 14)
+		Tween(panel, { Position = content.Position }, 0.25)
+		Tween(gear, { Rotation = 180, TextColor3 = Theme.Accent }, 0.35)
+	end)
+	Connect(done.MouseButton1Click, function()
+		CloseSettings()
+	end)
+
 	if options.AllTab ~= false then
 		allTab = window:CreateTab('All')
 	end
@@ -2111,23 +2586,6 @@ function Library:CreateWindow(options)
 		window:Add(handle.Close)
 		return handle.Close
 	end
-
-	task.spawn(function()
-		if options.Loading ~= false then
-			PlayIntro(gui, options)
-		end
-		if destroyed then
-			return
-		end
-
-		ready = true
-		SetHidden(hidden)
-		window:Notify({
-			Title = options.Title or 'Vanta',
-			Text = "Press '" .. toggleKey.Name .. "' to hide or show",
-			Type = 'success'
-		})
-	end)
 
 	function window:Message(config)
 		local handle = Library:Message(config)
@@ -2186,6 +2644,23 @@ function Library:CreateWindow(options)
 	cleanup.Parent = gui
 	Connect(gui.Destroying, function()
 		window:Destroy()
+	end)
+
+	task.spawn(function()
+		if options.Loading ~= false then
+			PlayIntro(gui, options)
+		end
+		if destroyed then
+			return
+		end
+
+		ready = true
+		SetHidden(hidden)
+		window:Notify({
+			Title = options.Title or 'Vanta',
+			Text = "Press '" .. toggleKey.Name .. "' to hide or show",
+			Type = 'success'
+		})
 	end)
 
 	return window
