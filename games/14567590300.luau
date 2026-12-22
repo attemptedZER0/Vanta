@@ -46,7 +46,7 @@ local espFolder
 
 -- SHARED BUTTONS --
 
-local antiPumpkin = gameTAB:CreateToggle({
+local antiPumpkin = babyTAB:CreateToggle({
 	Name = 'Anti Pumpkin',
 	Callback = function(value)
 		stats['antiPumpkin'] = value
@@ -90,7 +90,7 @@ gameTAB:CreateToggle({
 	end
 })
 
-antiPumpkin:Share(babyTAB)
+antiPumpkin:Share(gameTAB)
 
 reach:Share(gameTAB)
 
