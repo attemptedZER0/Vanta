@@ -1193,7 +1193,8 @@ function Library:CreateWindow(options)
 	end
 
 	local localPlayer = Players.LocalPlayer
-	local profile = Box(body, UDim2.fromOffset(sideWidth - 16, 48), UDim2.new(0, 8, 1, -56), Theme.Secondary, 10)
+	local profile = Box(body, UDim2.fromOffset(sideWidth - 16, 48), UDim2.new(0, sideWidth / 2, 1, -32), Theme.Secondary, 10)
+	profile.AnchorPoint = Vector2.new(0.5, 0.5)
 	local avatar = Create('ImageLabel', {
 		Size = UDim2.fromOffset(32, 32),
 		Position = UDim2.fromOffset(8, 8),
@@ -1202,7 +1203,8 @@ function Library:CreateWindow(options)
 	}, profile)
 	Corner(avatar, 32)
 	profile.BackgroundTransparency = 0.15
-	Stroke(profile)
+	local profileBorder = Stroke(profile)
+	local profileGrow = Create('UIScale', { Scale = 1 }, profile)
 	local avatarRing = Stroke(avatar, White)
 	avatarRing.Thickness = 1.5
 	local ringLight = Gradient(avatarRing)
@@ -1212,7 +1214,7 @@ function Library:CreateWindow(options)
 
 	local displayName = Label(profile, localPlayer.DisplayName, 11, Theme.Text, Enum.Font.GothamBold)
 	displayName.Position = UDim2.fromOffset(48, 9)
-	displayName.Size = UDim2.new(1, -68, 0, 15)
+	displayName.Size = UDim2.new(1, -52, 0, 15)
 
 	local fps = Label(profile, '-- FPS', 11, Theme.Muted, Enum.Font.Gotham)
 	fps.Position = UDim2.fromOffset(48, 25)
@@ -2560,9 +2562,6 @@ function Library:CreateWindow(options)
 	-- the profile card opens and closes the page
 	local profileButton = Button(profile)
 	profileButton.ZIndex = 3
-	local gear = Label(profile, '⚙', 13, Theme.Muted)
-	gear.Position = UDim2.new(1, -18, 0, 4)
-	gear.Size = UDim2.fromOffset(14, 14)
 	local profileOutline = Stroke(avatar, Theme.Accent, 1)
 
 	CloseSettings = function()
@@ -2578,18 +2577,31 @@ function Library:CreateWindow(options)
 		panel.Visible = false
 		content.Visible = true
 		search.Visible = not minimized
-		Tween(gear, { Rotation = 0, TextColor3 = Theme.Muted }, 0.3)
 	end
 
 	Connect(profileButton.MouseEnter, function()
+		Tween(profileGrow, { Scale = 1.07 }, 0.25, Enum.EasingStyle.Back)
+		Tween(profileBorder, { Color = Theme.Accent })
 		Tween(profileOutline, { Transparency = 0 })
-		Tween(gear, { TextColor3 = Theme.Accent })
 	end)
 	Connect(profileButton.MouseLeave, function()
+		Tween(profileGrow, { Scale = 1 })
+		Tween(profileBorder, { Color = Theme.Border })
 		Tween(profileOutline, { Transparency = 1 })
-		Tween(gear, { TextColor3 = settingsOpen and Theme.Accent or Theme.Muted })
+	end)
+	-- a quick squeeze when pressed, which also gives touch users feedback
+	Connect(profileButton.MouseButton1Down, function()
+		Tween(profileGrow, { Scale = 0.96 }, 0.1)
+	end)
+	Connect(profileButton.MouseButton1Up, function()
+		Tween(profileGrow, { Scale = 1.07 }, 0.2, Enum.EasingStyle.Back)
 	end)
 	Connect(profileButton.MouseButton1Click, function()
+		if UserInputService.TouchEnabled then
+			task.delay(0.25, function()
+				Tween(profileGrow, { Scale = 1 })
+			end)
+		end
 		if settingsOpen then
 			CloseSettings()
 			return
@@ -2601,7 +2613,6 @@ function Library:CreateWindow(options)
 		panel.Visible = true
 		panel.Position = content.Position + UDim2.fromOffset(0, 14)
 		Tween(panel, { Position = content.Position }, 0.25)
-		Tween(gear, { Rotation = 180, TextColor3 = Theme.Accent }, 0.35)
 	end)
 	Connect(done.MouseButton1Click, function()
 		CloseSettings()
