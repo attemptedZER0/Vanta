@@ -3052,6 +3052,18 @@ function Library:CreateWindow(options)
 	discord.LayoutOrder = 10
 	discord.TextSize = 12
 	discord.BackgroundColor3 = Color3.fromRGB(88, 101, 242)
+
+	local discordLogo = 'rbxassetid://16584754883'
+	local textWidth = game:GetService('TextService'):GetTextSize(discord.Text, discord.TextSize,
+		discord.Font, Vector2.new(1000, 36)).X
+	Create('ImageLabel', {
+		Size = UDim2.fromOffset(18, 18),
+		Position = UDim2.new(0.5, textWidth / 2 + 6, 0.5, -9),
+		BackgroundTransparency = 1,
+		ScaleType = Enum.ScaleType.Fit,
+		Image = discordLogo
+	}, discord)
+
 	local joining = false
 	Connect(discord.MouseButton1Click, function()
 		if joining then
