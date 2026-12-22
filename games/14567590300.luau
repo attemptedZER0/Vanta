@@ -101,7 +101,7 @@ chefTAB:CreateSlider({
 
 -- BABY TAB --
 
-gameTAB:CreateToggle({
+babyTAB:CreateToggle({
 	Name = 'Anti Pumpkin',
 	Description = 'Remove the pumpkin blur and overlay.',
 	Default = false,
