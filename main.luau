@@ -74,6 +74,163 @@ local function Label(parent, text, size, color, font)
 	}, parent)
 end
 
+local function Loop(object, properties, duration, reverses, delayTime)
+	local tween = TweenService:Create(
+		object,
+		TweenInfo.new(duration, reverses and Enum.EasingStyle.Sine or Enum.EasingStyle.Linear,
+			Enum.EasingDirection.InOut, -1, reverses or false, delayTime or 0),
+		properties
+	)
+	tween:Play()
+	return tween
+end
+
+local function Dot(parent, size, position, color, transparency)
+	local dot = Create('Frame', {
+		Size = UDim2.fromOffset(size, size),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = position,
+		BackgroundColor3 = color,
+		BackgroundTransparency = transparency,
+		BorderSizePixel = 0
+	}, parent)
+	Corner(dot, size)
+	return dot
+end
+
+-- A border with a light that travels around the edge
+local function AnimatedBorder(parent, thickness)
+	local stroke = Stroke(parent, Color3.new(1, 1, 1))
+	stroke.Thickness = thickness or 1.5
+
+	local gradient = Create('UIGradient', {
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Theme.Accent),
+			ColorSequenceKeypoint.new(0.25, Theme.Border),
+			ColorSequenceKeypoint.new(0.5, Theme.AccentAlt),
+			ColorSequenceKeypoint.new(0.75, Theme.Border),
+			ColorSequenceKeypoint.new(1, Theme.Accent)
+		})
+	}, stroke)
+
+	Loop(gradient, { Rotation = 360 }, 6)
+end
+
+-- Dot grid, soft rings and floating particles drawn behind the window contents
+local function Background(parent, width, height)
+	local layer = Create('Frame', {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
+		ZIndex = 0
+	}, parent)
+
+	for x = 14, width - 14, 22 do
+		for y = 62, height - 14, 22 do
+			-- dots get brighter towards the bottom right
+			local strength = (x / math.max(width, 1) + y / math.max(height, 1)) / 2
+			Dot(layer, 2, UDim2.fromOffset(x, y), Theme.Accent, 0.95 - strength * 0.25)
+		end
+	end
+
+	for index, radius in ipairs({ 70, 120, 170 }) do
+		local ring = Dot(layer, radius, UDim2.new(1, -90, 1, -90), Theme.Accent, 1)
+		local stroke = Stroke(ring, Theme.Accent, 0.88)
+		Loop(stroke, { Transparency = 0.97 }, 2.2, true, index * 0.35)
+	end
+
+	local random = Random.new()
+
+	for _ = 1, 14 do
+		local x = random:NextNumber(0.04, 0.96)
+		local particle = Dot(layer, random:NextInteger(2, 4), UDim2.fromScale(x, 1.05),
+			Theme.AccentAlt, random:NextNumber(0.45, 0.75))
+
+		Loop(particle, { Position = UDim2.fromScale(x + random:NextNumber(-0.08, 0.08), -0.05) },
+			random:NextNumber(7, 14), false, random:NextNumber(0, 6))
+	end
+end
+
+local function LoadingScreen(gui, name, duration)
+	local card = Create('Frame', {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(300, 190),
+		BackgroundColor3 = Theme.Background,
+		BorderSizePixel = 0,
+		ClipsDescendants = true
+	}, gui)
+	Corner(card, 16)
+	AnimatedBorder(card, 2)
+
+	local scale = Create('UIScale', { Scale = 0 }, card)
+	TweenService:Create(scale, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+		{ Scale = 1 }):Play()
+
+	-- Spinning orbit with a pulsing logo in the middle
+	local orbit = Create('Frame', {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0, 62),
+		Size = UDim2.fromOffset(72, 72),
+		BackgroundTransparency = 1
+	}, card)
+
+	for index = 0, 7 do
+		local angle = math.rad(index * 45)
+		Dot(orbit, 3 + index, UDim2.new(0.5, math.cos(angle) * 32, 0.5, math.sin(angle) * 32),
+			Theme.Accent, 0.85 - index * 0.11)
+	end
+
+	Loop(orbit, { Rotation = 360 }, 1.4)
+
+	local logo = Label(card, 'V', 28, Theme.Text, Enum.Font.GothamBlack)
+	logo.AnchorPoint = Vector2.new(0.5, 0.5)
+	logo.Position = UDim2.new(0.5, 0, 0, 62)
+	logo.Size = UDim2.fromOffset(40, 40)
+	logo.TextXAlignment = Enum.TextXAlignment.Center
+	Loop(logo, { TextColor3 = Theme.AccentAlt }, 0.7, true)
+
+	local heading = Label(card, name, 14, Theme.Text, Enum.Font.GothamBold)
+	heading.Position = UDim2.fromOffset(20, 108)
+	heading.Size = UDim2.new(1, -40, 0, 20)
+	heading.TextXAlignment = Enum.TextXAlignment.Center
+
+	local status = Label(card, '', 11, Theme.Muted, Enum.Font.Gotham)
+	status.Position = UDim2.fromOffset(20, 130)
+	status.Size = UDim2.new(1, -40, 0, 16)
+	status.TextXAlignment = Enum.TextXAlignment.Center
+
+	local track = Create('Frame', {
+		Position = UDim2.fromOffset(30, 160),
+		Size = UDim2.new(1, -60, 0, 5),
+		BackgroundColor3 = Theme.Input,
+		BorderSizePixel = 0
+	}, card)
+	Corner(track, 5)
+
+	local fill = Create('Frame', {
+		Size = UDim2.fromScale(0, 1),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BorderSizePixel = 0
+	}, track)
+	Corner(fill, 5)
+	Gradient(fill)
+
+	local steps = { 'Starting up...', 'Building interface...', 'Loading features...', 'Ready!' }
+
+	for index, text in ipairs(steps) do
+		status.Text = text
+		Tween(fill, { Size = UDim2.fromScale(index / #steps, 1) }, duration / #steps)
+		task.wait(duration / #steps)
+	end
+
+	task.wait(0.2)
+	TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.In),
+		{ Scale = 0 }):Play()
+	task.wait(0.27)
+	card:Destroy()
+end
+
 local function Run(callback, ...)
 	if callback then
 		task.spawn(callback, ...)
@@ -247,10 +404,12 @@ function Library:CreateWindow(options)
 	}, gui)
 
 	Corner(main, 14)
-	Stroke(main, Theme.Accent, 0.65)
+	AnimatedBorder(main, 1.5)
+	Background(main, width, height)
+	main.Visible = false
 
 	-- Shrinks the window on small screens and drives the open animation
-	local scale = Create('UIScale', { Scale = 0.9 }, main)
+	local scale = Create('UIScale', { Scale = 1 }, main)
 
 	local function FitScale()
 		local screen = gui.AbsoluteSize
@@ -262,7 +421,7 @@ function Library:CreateWindow(options)
 		return math.min(1, (screen.X - 20) / width, (screen.Y - 20) / height)
 	end
 
-	Tween(scale, { Scale = FitScale() }, 0.3)
+	scale.Scale = FitScale()
 
 	Connect(gui:GetPropertyChangedSignal('AbsoluteSize'), function()
 		scale.Scale = FitScale()
@@ -283,6 +442,7 @@ function Library:CreateWindow(options)
 	}, topbar)
 	Corner(mark, 4)
 	Gradient(mark).Rotation = 90
+	Loop(mark, { BackgroundTransparency = 0.45 }, 1.2, true)
 
 	local title = Label(topbar, options.Title or 'Vanta', 15, Theme.Text, Enum.Font.GothamBold)
 	title.Position = UDim2.fromOffset(30, 0)
@@ -291,9 +451,19 @@ function Library:CreateWindow(options)
 	local divider = Create('Frame', {
 		Size = UDim2.new(1, 0, 0, 1),
 		Position = UDim2.fromOffset(0, 48),
-		BackgroundColor3 = Theme.Border,
+		BackgroundColor3 = Color3.new(1, 1, 1),
 		BorderSizePixel = 0
 	}, main)
+
+	local shimmer = Create('UIGradient', {
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Theme.Border),
+			ColorSequenceKeypoint.new(0.5, Theme.AccentAlt),
+			ColorSequenceKeypoint.new(1, Theme.Border)
+		}),
+		Offset = Vector2.new(-1, 0)
+	}, divider)
+	Loop(shimmer, { Offset = Vector2.new(1, 0) }, 2.8)
 
 	local function WindowButton(text, offset, hoverColor)
 		local button = Create('TextButton', {
@@ -341,7 +511,7 @@ function Library:CreateWindow(options)
 
 	-- Sidebar
 	local sidebar = Create('ScrollingFrame', {
-		Size = UDim2.new(0, 140, 1, -49),
+		Size = UDim2.new(0, 140, 1, -105),
 		Position = UDim2.fromOffset(0, 49),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
@@ -369,6 +539,46 @@ function Library:CreateWindow(options)
 		BorderSizePixel = 0
 	}, main)
 
+	-- Player card at the bottom of the sidebar
+	local localPlayer = Players.LocalPlayer
+
+	local profile = Create('Frame', {
+		Size = UDim2.fromOffset(124, 44),
+		Position = UDim2.new(0, 8, 1, -52),
+		BackgroundColor3 = Theme.Element,
+		BorderSizePixel = 0
+	}, main)
+	Corner(profile, 10)
+	Stroke(profile)
+
+	local avatar = Create('ImageLabel', {
+		Size = UDim2.fromOffset(30, 30),
+		Position = UDim2.fromOffset(7, 7),
+		BackgroundColor3 = Theme.Input,
+		BorderSizePixel = 0
+	}, profile)
+	Corner(avatar, 30)
+	Stroke(avatar, Theme.Accent, 0.3)
+
+	local displayName = Label(profile, localPlayer.DisplayName, 11, Theme.Text, Enum.Font.GothamBold)
+	displayName.Position = UDim2.fromOffset(43, 7)
+	displayName.Size = UDim2.new(1, -49, 0, 15)
+
+	local userName = Label(profile, '@' .. localPlayer.Name, 10, Theme.Muted, Enum.Font.Gotham)
+	userName.Position = UDim2.fromOffset(43, 22)
+	userName.Size = UDim2.new(1, -49, 0, 14)
+
+	task.spawn(function()
+		local ok, image = pcall(function()
+			return Players:GetUserThumbnailAsync(localPlayer.UserId,
+				Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size100x100)
+		end)
+
+		if ok then
+			avatar.Image = image
+		end
+	end)
+
 	local content = Create('Frame', {
 		Size = UDim2.new(1, -153, 1, -61),
 		Position = UDim2.fromOffset(147, 55),
@@ -379,7 +589,30 @@ function Library:CreateWindow(options)
 	local currentTab
 	local minimized = false
 
+	local ready = false
+	local hidden = false
+
+	local function SetHidden(state)
+		hidden = state
+
+		if not ready then
+			return
+		end
+
+		main.Visible = not hidden
+
+		if not hidden then
+			scale.Scale = FitScale() * 0.85
+			TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+				{ Scale = FitScale() }):Play()
+		end
+	end
+
 	Connect(minimize.MouseButton1Click, function()
+		if not ready then
+			return
+		end
+
 		minimized = not minimized
 
 		local collapsed = UDim2.new(size.X.Scale, size.X.Offset, 0, 48)
@@ -392,7 +625,7 @@ function Library:CreateWindow(options)
 
 	Connect(UserInputService.InputBegan, function(input, processed)
 		if not processed and input.KeyCode == toggleKey then
-			gui.Enabled = not gui.Enabled
+			SetHidden(not hidden)
 		end
 	end)
 
@@ -466,6 +699,8 @@ function Library:CreateWindow(options)
 
 			currentTab = this
 			page.Visible = true
+			page.Position = UDim2.fromOffset(0, 18)
+			Tween(page, { Position = UDim2.fromOffset(0, 0) }, 0.3)
 			Tween(button, { BackgroundTransparency = 0 })
 			Tween(caption, { TextColor3 = Theme.Text })
 			Tween(indicator, { Size = UDim2.fromOffset(3, 18) })
@@ -485,19 +720,22 @@ function Library:CreateWindow(options)
 			local frame = Create('Frame', {
 				Size = UDim2.new(1, 0, 0, elementHeight),
 				BackgroundColor3 = Theme.Element,
+				BackgroundTransparency = 0.12,
 				BorderSizePixel = 0,
 				ClipsDescendants = true,
 				LayoutOrder = order
 			}, page)
 			Corner(frame, 9)
-			Stroke(frame)
+			local outline = Stroke(frame)
 
 			Connect(frame.MouseEnter, function()
 				Tween(frame, { BackgroundColor3 = Theme.Hover })
+				Tween(outline, { Color = Theme.Accent })
 			end)
 
 			Connect(frame.MouseLeave, function()
 				Tween(frame, { BackgroundColor3 = Theme.Element })
+				Tween(outline, { Color = Theme.Border })
 			end)
 
 			return frame
@@ -619,8 +857,12 @@ function Library:CreateWindow(options)
 			end
 
 			Connect(click.MouseButton1Click, function()
-				flash.BackgroundTransparency = 0.5
+				flash.BackgroundTransparency = 0.65
 				Tween(flash, { BackgroundTransparency = 1 }, 0.35)
+
+				local ripple = Dot(frame, 10, UDim2.fromScale(0.5, 0.5), Theme.AccentAlt, 0.55)
+				Tween(ripple, { Size = UDim2.fromOffset(420, 420), BackgroundTransparency = 1 }, 0.55)
+				task.delay(0.6, ripple.Destroy, ripple)
 				Run(config.Callback)
 			end)
 		end
@@ -937,12 +1179,109 @@ function Library:CreateWindow(options)
 		return tab
 	end
 
+	local destroyed = false
+
+	local toasts = Create('Frame', {
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -14, 1, -14),
+		Size = UDim2.new(0, 260, 1, -28),
+		BackgroundTransparency = 1
+	}, gui)
+
+	Create('UIListLayout', {
+		Padding = UDim.new(0, 8),
+		VerticalAlignment = Enum.VerticalAlignment.Bottom,
+		SortOrder = Enum.SortOrder.LayoutOrder
+	}, toasts)
+
+	local toastOrder = 0
+
+	-- window:Notify({ Title = 'Hi', Text = 'Message', Duration = 4 })
+	function window:Notify(config)
+		config = config or {}
+
+		if not toasts.Parent then
+			return
+		end
+
+		local duration = config.Duration or 4
+		toastOrder = toastOrder + 1
+
+		local holder = Create('Frame', {
+			Size = UDim2.new(1, 0, 0, 58),
+			BackgroundTransparency = 1,
+			ClipsDescendants = true,
+			LayoutOrder = toastOrder
+		}, toasts)
+
+		local toast = Create('Frame', {
+			Size = UDim2.new(1, -4, 1, -4),
+			Position = UDim2.new(1, 10, 0, 2),
+			BackgroundColor3 = Theme.Secondary,
+			BorderSizePixel = 0
+		}, holder)
+		Corner(toast, 10)
+		Stroke(toast, Theme.Accent, 0.4)
+
+		local heading = Label(toast, config.Title or 'Vanta', 12, Theme.Text, Enum.Font.GothamBold)
+		heading.Position = UDim2.fromOffset(12, 8)
+		heading.Size = UDim2.new(1, -24, 0, 16)
+
+		local body = Label(toast, config.Text or '', 11, Theme.Muted, Enum.Font.Gotham)
+		body.Position = UDim2.fromOffset(12, 26)
+		body.Size = UDim2.new(1, -24, 0, 16)
+
+		local timer = Create('Frame', {
+			Size = UDim2.new(1, -24, 0, 2),
+			Position = UDim2.new(0, 12, 1, -7),
+			BackgroundColor3 = Theme.Accent,
+			BorderSizePixel = 0
+		}, toast)
+
+		Tween(toast, { Position = UDim2.fromOffset(2, 2) }, 0.35)
+		TweenService:Create(timer, TweenInfo.new(duration, Enum.EasingStyle.Linear),
+			{ Size = UDim2.fromOffset(0, 2) }):Play()
+
+		task.delay(duration, function()
+			if holder.Parent then
+				Tween(toast, { Position = UDim2.new(1, 10, 0, 2) }, 0.3)
+				task.wait(0.32)
+				holder:Destroy()
+			end
+		end)
+	end
+
+	-- Loading screen, then the window unfolds: first sideways, then downwards
+	task.spawn(function()
+		if options.Loading ~= false then
+			LoadingScreen(gui, options.Title or 'Vanta', math.max(options.LoadingTime or 2, 0.4))
+		end
+
+		if destroyed then
+			return
+		end
+
+		main.Size = UDim2.new(0, 0, 0, 4)
+		main.Visible = not hidden
+		Tween(main, { Size = UDim2.new(size.X.Scale, size.X.Offset, 0, 4) }, 0.3)
+		task.wait(0.3)
+		Tween(main, { Size = size }, 0.45)
+		task.wait(0.45)
+
+		if destroyed then
+			return
+		end
+
+		ready = true
+		SetHidden(hidden)
+		window:Notify({ Title = 'Vanta', Text = "Loaded! Press '" .. toggleKey.Name .. "' to hide or show" })
+	end)
+
 	-- Use this for your own events so they disconnect along with the window
 	function window:Connect(signal, callback)
 		return Connect(signal, callback)
 	end
 
-	local destroyed = false
 	local tracked = {}
 
 	-- Anything added here is removed with the window, including by a newer window.
@@ -980,7 +1319,7 @@ function Library:CreateWindow(options)
 	end
 
 	Connect(close.MouseButton1Click, function()
-		gui.Enabled = false
+		SetHidden(true)
 		Notify('Vanta', "Press '" .. toggleKey.Name .. "' to open")
 	end)
 
