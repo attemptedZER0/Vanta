@@ -2883,7 +2883,6 @@ function Library:CreateWindow(options)
 	header.LayoutOrder = 1
 	local heading = Label(header, 'Vanta Settings', 15, Theme.Text, Enum.Font.GothamBlack)
 	heading.Position = UDim2.fromOffset(4, 0)
-	local done = TextButtonIn(header, 'Done', UDim2.fromOffset(60, 24), UDim2.new(1, -60, 0, 3))
 
 	-- theme cards
 	local themeCard = Card(2, 34 + math.ceil(#PresetOrder / 3) * 40)
@@ -3098,9 +3097,6 @@ function Library:CreateWindow(options)
 		panel.Visible = true
 		panel.Position = content.Position + UDim2.fromOffset(0, 14)
 		Tween(panel, { Position = content.Position }, 0.25)
-	end)
-	Connect(done.MouseButton1Click, function()
-		CloseSettings()
 	end)
 
 	if options.AllTab ~= false then
