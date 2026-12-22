@@ -128,6 +128,7 @@ playerTAB:CreateButton({
 		workspace:SetAttribute('AllEmotesLoaded', true)
 		
 		loadstring(game:HttpGet('https://raw.githubusercontent.com/attemptedZER0/Vanta/refs/heads/main/games/scripts/FREE%20EMOTES%20(Bathe%20Da%20Baby).luau'))()
+		library:Message('Successfully received all emotes!')
 	end
 })
 
