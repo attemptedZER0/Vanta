@@ -48,6 +48,7 @@ local espFolder
 
 local antiPumpkin = babyTAB:CreateToggle({
 	Name = 'Anti Pumpkin',
+	Description = "Disables the Pumpkin Trap's affects.",
 	Callback = function(value)
 		stats['antiPumpkin'] = value
 	end
