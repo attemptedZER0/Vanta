@@ -4,7 +4,6 @@ local TweenService = game:GetService('TweenService')
 local UserInputService = game:GetService('UserInputService')
 local Players = game:GetService('Players')
 local RunService = game:GetService('RunService')
-local StarterGui = game:GetService('StarterGui')
 local HttpService = game:GetService('HttpService')
 
 local Theme = {
@@ -237,28 +236,6 @@ local function Run(callback, ...)
 	if callback then
 		task.spawn(callback, ...)
 	end
-end
-
-local function Notify(title, text)
-	task.spawn(function()
-		-- SetCore can fail if Roblox's core scripts are not ready yet, so retry
-		for _ = 1, 10 do
-			local ok = pcall(function()
-				StarterGui:SetCore('SendNotification', {
-					Title = title,
-					Text = text,
-					Duration = 8,
-					Button1 = 'OK'
-				})
-			end)
-
-			if ok then
-				return
-			end
-
-			task.wait(0.5)
-		end
-	end)
 end
 
 -- Removes every existing VantaUI, whether it is in CoreGui or PlayerGui
@@ -763,8 +740,16 @@ function Library:CreateWindow(options)
 	local ready = false
 	local hidden = false
 
+	local dismissKeyPopup
+
 	local function SetHidden(state)
 		hidden = state
+
+		-- the "press K" popup is no longer needed once the window is back
+		if not hidden and dismissKeyPopup then
+			dismissKeyPopup()
+			dismissKeyPopup = nil
+		end
 
 		if not ready then
 			return
@@ -1481,7 +1466,8 @@ function Library:CreateWindow(options)
 
 	local toastOrder = 0
 
-	-- window:Notify({ Title = 'Hi', Text = 'Message', Duration = 4 })
+	-- window:Notify({ Title = 'Hi', Text = 'Message', Duration = 4, Button = 'OK' })
+	-- Returns a function that closes the popup early
 	function window:Notify(config)
 		config = config or {}
 
@@ -1516,6 +1502,40 @@ function Library:CreateWindow(options)
 		body.Position = UDim2.fromOffset(12, 26)
 		body.Size = UDim2.new(1, -24, 0, 16)
 
+		local closing = false
+
+		local function Dismiss()
+			if closing or not holder.Parent then
+				return
+			end
+
+			closing = true
+			Tween(toast, { Position = UDim2.new(1, 10, 0, 2) }, 0.3)
+			task.delay(0.32, holder.Destroy, holder)
+		end
+
+		if config.Button then
+			heading.Size = UDim2.new(1, -72, 0, 16)
+			body.Size = UDim2.new(1, -72, 0, 16)
+
+			local ok = Create('TextButton', {
+				Size = UDim2.fromOffset(42, 26),
+				Position = UDim2.new(1, -52, 0.5, -15),
+				BackgroundColor3 = Color3.new(1, 1, 1),
+				Text = '',
+				BorderSizePixel = 0,
+				AutoButtonColor = false
+			}, toast)
+			Corner(ok, 8)
+			Gradient(ok)
+
+			-- separate label so the gradient does not tint the text
+			local okText = Label(ok, config.Button, 12, Color3.new(1, 1, 1), Enum.Font.GothamBold)
+			okText.TextXAlignment = Enum.TextXAlignment.Center
+
+			ok.MouseButton1Click:Connect(Dismiss)
+		end
+
 		local timer = Create('Frame', {
 			Size = UDim2.new(1, -24, 0, 2),
 			Position = UDim2.new(0, 12, 1, -7),
@@ -1527,13 +1547,9 @@ function Library:CreateWindow(options)
 		TweenService:Create(timer, TweenInfo.new(duration, Enum.EasingStyle.Linear),
 			{ Size = UDim2.fromOffset(0, 2) }):Play()
 
-		task.delay(duration, function()
-			if holder.Parent then
-				Tween(toast, { Position = UDim2.new(1, 10, 0, 2) }, 0.3)
-				task.wait(0.32)
-				holder:Destroy()
-			end
-		end)
+		task.delay(duration, Dismiss)
+
+		return Dismiss
 	end
 
 	-- Loading screen, then the window unfolds: first sideways, then downwards
@@ -1559,7 +1575,11 @@ function Library:CreateWindow(options)
 
 		ready = true
 		SetHidden(hidden)
-		window:Notify({ Title = 'Vanta', Text = "Loaded! Press '" .. toggleKey.Name .. "' to hide or show" })
+		window:Notify({
+			Title = 'Vanta',
+			Text = "Loaded! Press '" .. toggleKey.Name .. "' to hide or show",
+			Button = 'OK'
+		})
 	end)
 
 	-- Use this for your own events so they disconnect along with the window
@@ -1606,7 +1626,17 @@ function Library:CreateWindow(options)
 
 	Connect(close.MouseButton1Click, function()
 		SetHidden(true)
-		Notify('Vanta', "Press '" .. toggleKey.Name .. "' to open")
+
+		if dismissKeyPopup then
+			dismissKeyPopup()
+		end
+
+		dismissKeyPopup = window:Notify({
+			Title = 'Vanta',
+			Text = "Press '" .. toggleKey.Name .. "' to open",
+			Duration = 8,
+			Button = 'OK'
+		})
 	end)
 
 	-- Lets a newer copy of the script shut this window down
