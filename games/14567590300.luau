@@ -192,7 +192,12 @@ window:Connect(runservice.RenderStepped, function()
 			end
 			
 			if otherCharacter and otherCharacter:FindFirstChild('Head') and otherCharacter:FindFirstChild('Head'):FindFirstChild('BillboardGui') then
-				otherCharacter.Head.BillboardGui.Frame.Stats.Streak.Visible = stats['showStats']
+				if other:GetAttribute('Winstreak') == 0 then 
+					otherCharacter.Head.BillboardGui.Frame.Stats.Streak.Visible = false
+					continue 
+				end
+				
+				otherCharacter.Head.BillboardGui.Frame.Stats.Streak.Visible = (stats['revealStreaks'] and true or (other.UI_Settings:GetAttribute('Display_FlexStreak') == 'On'))
 				otherCharacter.Head.BillboardGui.Frame.Stats.Streak.Text = `🔥 {other:GetAttribute('Winstreak')}`
 			end
 		end
