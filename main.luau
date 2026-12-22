@@ -121,6 +121,13 @@ local function RemoveOld()
 		pcall(function()
 			for _, child in ipairs(container:GetChildren()) do
 				if child.Name == 'VantaUI' then
+					-- Ask the old window to disconnect its events before it is removed
+					local cleanup = child:FindFirstChild('Cleanup')
+
+					if cleanup and cleanup:IsA('BindableFunction') then
+						cleanup:Invoke()
+					end
+
 					child:Destroy()
 				end
 			end
@@ -866,7 +873,20 @@ function Library:CreateWindow(options)
 		return tab
 	end
 
+	-- Use this for your own events so they disconnect along with the window
+	function window:Connect(signal, callback)
+		return Connect(signal, callback)
+	end
+
+	local destroyed = false
+
 	function window:Destroy()
+		if destroyed then
+			return
+		end
+
+		destroyed = true
+
 		for _, connection in ipairs(connections) do
 			connection:Disconnect()
 		end
@@ -880,7 +900,16 @@ function Library:CreateWindow(options)
 		Notify(options.Title or 'Vanta', "Press '" .. toggleKey.Name .. "' to open")
 	end)
 
-	-- Also clean up if a newer copy of the script removes this window
+	-- Lets a newer copy of the script shut this window down
+	local cleanup = Create('BindableFunction', { Name = 'Cleanup' })
+
+	cleanup.OnInvoke = function()
+		window:Destroy()
+	end
+
+	cleanup.Parent = gui
+
+	-- Also clean up if something else destroys the window
 	Connect(gui.Destroying, function()
 		window:Destroy()
 	end)
