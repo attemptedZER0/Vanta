@@ -5,6 +5,7 @@ local players = game:GetService('Players')
 
 local player = players.LocalPlayer
 
+
 -- library
 local library = loadstring(game:HttpGet(
 	'https://raw.githubusercontent.com/attemptedZER0/Vanta/refs/heads/main/main.luau'
@@ -15,11 +16,13 @@ local window = library:CreateWindow({
 	Size = UDim2.fromOffset(520, 380),
 })
 
+
 -- TABS --
 local gameTAB = window:CreateTab('Game')
 local playerTAB = window:CreateTab('Player')
 local chefTAB = window:CreateTab('Chef')
 local babyTAB = window:CreateTab('Baby')
+
 
 -- stats --
 local stats = {
@@ -33,6 +36,7 @@ local stats = {
 
 local playerGui = player:WaitForChild('PlayerGui')
 
+
 -- ESP --
 local oldFolder = playerGui:FindFirstChild('VantaESP')
 if oldFolder then oldFolder:Destroy() end
@@ -40,11 +44,24 @@ if oldFolder then oldFolder:Destroy() end
 local espFolder
 
 
+-- SHARED BUTTONS --
 
+local antiPumpkin = gameTAB:CreateToggle({
+	Name = 'Anti Pumpkin',
+	Callback = function(value)
+		stats['antiPumpkin'] = value
+	end
+})
 
-
-
-
+local reach = chefTAB:CreateSlider({
+	Name = 'Reach',
+	Min = 4,
+	Max = 10,
+	Default = 4,
+	Callback = function(value)
+		stats['reach'] = value
+	end
+})
 
 
 -- GAME TAB --
@@ -73,6 +90,11 @@ gameTAB:CreateToggle({
 	end
 })
 
+antiPumpkin:Share(babyTAB)
+
+reach:Share(gameTAB)
+
+
 -- PLAYER TAB --
 
 playerTAB:CreateSlider({
@@ -86,29 +108,6 @@ playerTAB:CreateSlider({
 	end
 })
 
--- CHEF TAB --
-
-chefTAB:CreateSlider({
-	Name = 'Reach',
-	Description = 'Extend your reach for grabbing babies.',
-	Min = 4,
-	Max = 6,
-	Default = 4,
-	Callback = function(value)
-		stats['reach'] = value
-	end
-})
-
--- BABY TAB --
-
-babyTAB:CreateToggle({
-	Name = 'Anti Pumpkin',
-	Description = 'Remove the pumpkin blur and overlay.',
-	Default = false,
-	Callback = function(value)
-		stats['antiPumpkin'] = value
-	end
-})
 
 
 
