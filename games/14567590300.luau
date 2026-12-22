@@ -19,6 +19,7 @@ local window = library:CreateWindow({
 local gameTAB = window:CreateTab('Game')
 local playerTAB = window:CreateTab('Player')
 local chefTAB = window:CreateTab('Chef')
+local babyTAB = window:CreateTab('Baby')
 
 -- stats --
 local stats = {
@@ -27,16 +28,14 @@ local stats = {
 	esp = false,
 	reach = 4,
 	diveCooldown = 3,
+	antiPumpkin = false,
 }
 
 local playerGui = player:WaitForChild('PlayerGui')
 
 -- ESP --
 local oldFolder = playerGui:FindFirstChild('VantaESP')
-
-if oldFolder then
-	oldFolder:Destroy()
-end
+if oldFolder then oldFolder:Destroy() end
 
 local espFolder
 
@@ -67,7 +66,7 @@ gameTAB:CreateToggle({
 
 gameTAB:CreateToggle({
 	Name = 'ESP',
-	Description = 'Highlights players through walls.',
+	Description = 'Highlights players through walls. (Red = Chef, Blue = Baby)',
 	Default = false,
 	Callback = function(value)
 		stats['esp'] = value
@@ -93,13 +92,23 @@ chefTAB:CreateSlider({
 	Name = 'Reach',
 	Description = 'Extend your reach for grabbing babies.',
 	Min = 4,
-	Max = 10,
+	Max = 6,
 	Default = 4,
 	Callback = function(value)
 		stats['reach'] = value
 	end
 })
 
+-- BABY TAB --
+
+gameTAB:CreateToggle({
+	Name = 'Anti Pumpkin',
+	Description = 'Remove the pumpkin blur and overlay.',
+	Default = false,
+	Callback = function(value)
+		stats['antiPumpkin'] = value
+	end
+})
 
 
 
@@ -113,6 +122,18 @@ window:Connect(runservice.RenderStepped, function()
 		humanoid.WalkSpeed = stats['walkspeed']
 	end
 	
+	-- ANTI PUMPKIN
+	if playerGui:FindFirstChild('ScreenGui_PumpkinOverlay') then
+		playerGui.ScreenGui_PumpkinOverlay.Enabled = false
+	end
+	if game.Lighting:FindFirstChild('ScreenBlur') then
+		game.Lighting.ScreenBlur.Enabled = false
+	end
+	if character and character:FindFirstChild('AbilityPumpkin') then
+		character.AbilityPumpkin:Destroy()
+	end
+	
+	-- ESP
 	if not espFolder or espFolder.Parent ~= playerGui then
 		espFolder = window:Add(Instance.new('Folder'))
 		espFolder.Name = 'VantaESP'
@@ -129,29 +150,34 @@ window:Connect(runservice.RenderStepped, function()
 			local otherCharacter = other.Character
 
 			-- ESP
-			if stats['esp'] then
+			if stats['esp'] and otherCharacter and otherCharacter:FindFirstChild('HumanoidRootPart') then
 				local highlight = espFolder:FindFirstChild(other.Name)
+				local parts = #otherCharacter:GetDescendants()
+				
+				if highlight and (highlight.Adornee ~= otherCharacter or highlight:GetAttribute('Parts') ~= parts) then
+					highlight:Destroy()
+					highlight = nil
+				end
 
 				if not highlight then
 					highlight = Instance.new('Highlight')
 					highlight.Name = other.Name
-					highlight.FillColor = otherCharacter:GetAttribute('IsBaby') and Color3.new(0, 1, 1) or Color3.new(1, 0, 0)
-					highlight.FillTransparency = 0.45
+					highlight.FillColor = Color3.fromRGB(139, 108, 255)
+					highlight.FillTransparency = 0.6
 					highlight.OutlineColor = Color3.new(1, 1, 1)
 					highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+					highlight.Adornee = otherCharacter
+					highlight:SetAttribute('Parts', parts)
 					highlight.Parent = espFolder
 				end
-
-				highlight.Adornee = otherCharacter
-				highlight.Enabled = otherCharacter ~= nil
 			end
 
-			-- reach
+			-- REACH
 			if otherCharacter and otherCharacter:GetAttribute('IsBaby') then
 				local root = otherCharacter:FindFirstChild('HumanoidRootPart')
 				local prompt = root and root:FindFirstChild('Mom')
 
-				if prompt then
+				if prompt and prompt:IsA('ProximityPrompt') then
 					prompt.MaxActivationDistance = stats['reach']
 				end
 			end
@@ -159,6 +185,7 @@ window:Connect(runservice.RenderStepped, function()
 	end
 end)
 
+-- VENT DAMAGE
 window:Connect(workspace.Games_Folder.Active_Games.DescendantAdded, function(v)
 	if v:IsA('BasePart') and v:FindFirstAncestorOfClass('Model') and v:FindFirstAncestorOfClass('Model').Name:find('Vent') then
 		v.CanTouch = stats['ventDamage']
