@@ -184,7 +184,7 @@ local function LoadingScreen(gui, name, duration)
 
 	Loop(orbit, { Rotation = 360 }, 1.4)
 
-	local logo = Label(card, 'V', 28, Theme.Text, Enum.Font.GothamBlack)
+	local logo = Label(card, '🔮', 28, Theme.Text, Enum.Font.GothamBlack)
 	logo.AnchorPoint = Vector2.new(0.5, 0.5)
 	logo.Position = UDim2.new(0.5, 0, 0, 62)
 	logo.Size = UDim2.fromOffset(40, 40)
@@ -547,7 +547,7 @@ function Library:CreateWindow(options)
 	}, title)
 	Loop(titleShine, { Offset = Vector2.new(1, 0) }, 2.5, false, 1)
 
-	local subtitle = Label(topbar, options.Subtitle or 'Vanta - ZER0', 10, Theme.Muted, Enum.Font.Gotham)
+	local subtitle = Label(topbar, options.Subtitle or '🔮 Vanta', 10, Theme.Muted, Enum.Font.Gotham)
 	subtitle.Position = UDim2.fromOffset(30, 26)
 	subtitle.Size = UDim2.new(1, -190, 0, 14)
 
@@ -785,8 +785,58 @@ function Library:CreateWindow(options)
 		end
 	end)
 
+	-- Elements made with control:Share() belong to one group, so they stay in sync
+	local function JoinGroup(config, value, show)
+		local group = config.Linked or { value = value, shows = {} }
+		table.insert(group.shows, show)
+		return group
+	end
+
+	local function Broadcast(group, source, value)
+		group.value = value
+
+		for _, show in ipairs(group.shows) do
+			if show ~= source then
+				show(value)
+			end
+		end
+	end
+
+	-- Adds control:Share(otherTab), which puts a linked copy of an element in another tab
+	local function Shareable(control, method, config, group, key)
+		function control:Share(otherTab)
+			local copy = table.clone(config)
+			copy.Linked = group
+			copy.Flag = key
+
+			if not key then
+				copy.Save = false
+			end
+
+			return otherTab[method](otherTab, copy)
+		end
+
+		return control
+	end
+
+	local allTab -- shows a linked copy of everything from the other tabs
+	local lastElement
+	local tabCount = 0
+
 	function window:CreateTab(name, icon)
 		local tab = {}
+		tabCount = tabCount + 1
+		local tabIndex = tabCount
+
+		-- line between this tab button and the one above it
+		if tabIndex > 1 then
+			Create('Frame', {
+				Size = UDim2.new(1, -16, 0, 1),
+				BackgroundColor3 = Theme.Border,
+				BorderSizePixel = 0,
+				LayoutOrder = tabIndex * 2 - 1
+			}, sidebar)
+		end
 
 		local button = Create('TextButton', {
 			Size = UDim2.new(1, 0, 0, 34),
@@ -794,7 +844,8 @@ function Library:CreateWindow(options)
 			BackgroundTransparency = 1,
 			Text = '',
 			BorderSizePixel = 0,
-			AutoButtonColor = false
+			AutoButtonColor = false,
+			LayoutOrder = tabIndex * 2
 		}, sidebar)
 		Corner(button, 8)
 
@@ -898,6 +949,7 @@ function Library:CreateWindow(options)
 			}, page)
 			Corner(frame, 9)
 			local outline = Stroke(frame)
+			lastElement = frame
 
 			Connect(frame.MouseEnter, function()
 				Tween(frame, { BackgroundColor3 = Theme.Hover })
@@ -942,6 +994,7 @@ function Library:CreateWindow(options)
 			local section = Label(page, string.upper(text or 'Section'), 10, Theme.Muted, Enum.Font.GothamBold)
 			section.Size = UDim2.new(1, 0, 0, 20)
 			section.LayoutOrder = order
+			lastElement = section
 
 			local line = Create('Frame', {
 				BackgroundColor3 = Theme.Accent,
@@ -969,6 +1022,12 @@ function Library:CreateWindow(options)
 			if key and type(settings[key]) == 'boolean' then
 				value = settings[key]
 				restored = true
+			end
+
+			-- a shared copy takes the current value and must not run the callback again
+			if config.Linked then
+				value = config.Linked.value
+				restored = false
 			end
 
 			local frame = CreateElement(config.Description and 58 or 44)
@@ -1015,13 +1074,20 @@ function Library:CreateWindow(options)
 			}, frame)
 			Corner(strip, 3)
 
-			local function Set(newValue)
+			local function Show(newValue)
 				value = newValue and true or false
 				Tween(strip, { BackgroundTransparency = value and 0 or 1 })
 
 				Tween(switch, { BackgroundColor3 = value and Theme.Accent or Theme.Input })
 				Tween(knob, { Position = value and UDim2.fromOffset(21, 3) or UDim2.fromOffset(3, 3) })
 
+			end
+
+			local group = JoinGroup(config, value, Show)
+
+			local function Set(newValue)
+				Show(newValue)
+				Broadcast(group, Show, value)
 				Remember(key, value)
 				Run(config.Callback, value)
 			end
@@ -1044,7 +1110,7 @@ function Library:CreateWindow(options)
 				return value
 			end
 
-			return control
+			return Shareable(control, 'CreateToggle', config, group, key)
 		end
 
 		function tab:CreateButton(config)
@@ -1090,6 +1156,8 @@ function Library:CreateWindow(options)
 				task.delay(0.6, ripple.Destroy, ripple)
 				Run(config.Callback)
 			end)
+
+			return Shareable({}, 'CreateButton', config, nil, nil)
 		end
 
 		function tab:CreateTextbox(config)
@@ -1124,6 +1192,17 @@ function Library:CreateWindow(options)
 				BorderSizePixel = 0
 			}, frame)
 			Corner(input, 7)
+
+			if config.Linked then
+				input.Text = config.Linked.value
+				restored = false
+			end
+
+			local function Show(text)
+				input.Text = text
+			end
+
+			local group = JoinGroup(config, input.Text, Show)
 			local outline = Stroke(input)
 
 			Create('UIPadding', {
@@ -1137,6 +1216,7 @@ function Library:CreateWindow(options)
 
 			Connect(input.FocusLost, function()
 				Tween(outline, { Color = Theme.Border })
+				Broadcast(group, Show, input.Text)
 				Remember(key, input.Text)
 				Run(config.Callback, input.Text)
 			end)
@@ -1153,10 +1233,11 @@ function Library:CreateWindow(options)
 
 			function control:Set(value)
 				input.Text = tostring(value)
+				Broadcast(group, Show, input.Text)
 				Remember(key, input.Text)
 			end
 
-			return control
+			return Shareable(control, 'CreateTextbox', config, group, key)
 		end
 
 		function tab:CreateSlider(config)
@@ -1172,6 +1253,11 @@ function Library:CreateWindow(options)
 			if key and type(settings[key]) == 'number' then
 				value = math.clamp(settings[key], minimum, maximum)
 				restored = true
+			end
+
+			if config.Linked then
+				value = config.Linked.value
+				restored = false
 			end
 
 			local extra = config.Description and 16 or 0
@@ -1234,6 +1320,17 @@ function Library:CreateWindow(options)
 			Corner(knob, 12)
 			Stroke(knob, Theme.Accent).Thickness = 2
 
+			local function Show(newValue)
+				value = newValue
+
+				local percent = (value - minimum) / range
+				fill.Size = UDim2.fromScale(percent, 1)
+				knob.Position = UDim2.fromScale(percent, 0.5)
+				number.Text = tostring(value)
+			end
+
+			local group = JoinGroup(config, value, Show)
+
 			local function Set(newValue, onlyIfChanged)
 				newValue = tonumber(newValue)
 
@@ -1246,14 +1343,10 @@ function Library:CreateWindow(options)
 				newValue = math.floor(newValue * 100 + 0.5) / 100
 
 				local changed = newValue ~= value
-				value = newValue
-
-				local percent = (value - minimum) / range
-				fill.Size = UDim2.fromScale(percent, 1)
-				knob.Position = UDim2.fromScale(percent, 0.5)
-				number.Text = tostring(value)
+				Show(newValue)
 
 				if changed then
+					Broadcast(group, Show, value)
 					Remember(key, value)
 				end
 
@@ -1299,7 +1392,7 @@ function Library:CreateWindow(options)
 				Set(newValue)
 			end
 
-			return control
+			return Shareable(control, 'CreateSlider', config, group, key)
 		end
 
 		function tab:CreateDropdown(config)
@@ -1316,6 +1409,11 @@ function Library:CreateWindow(options)
 			if key and settings[key] ~= nil and table.find(values, settings[key]) then
 				selected = settings[key]
 				restored = true
+			end
+
+			if config.Linked then
+				selected = config.Linked.value
+				restored = false
 			end
 
 			local headerHeight = config.Description and 58 or 44
@@ -1375,13 +1473,20 @@ function Library:CreateWindow(options)
 
 			local items = {}
 
-			local function Choose(option)
+			local function Show(option)
 				selected = option
 				current.Text = tostring(option)
 
 				for itemOption, item in pairs(items) do
 					item.TextColor3 = itemOption == option and Theme.Accent or Theme.Text
 				end
+			end
+
+			local group = JoinGroup(config, selected, Show)
+
+			local function Choose(option)
+				Show(option)
+				Broadcast(group, Show, option)
 
 				local kind = type(option)
 
@@ -1442,10 +1547,43 @@ function Library:CreateWindow(options)
 				end
 			end
 
-			return control
+			return Shareable(control, 'CreateDropdown', config, group, key)
+		end
+
+		-- every element made here also gets a linked copy in the All tab
+		if allTab then
+			local added = 0
+
+			for _, method in ipairs({ 'CreateToggle', 'CreateButton', 'CreateTextbox',
+				'CreateSlider', 'CreateDropdown' }) do
+				local original = tab[method]
+
+				tab[method] = function(self, config)
+					config = config or {}
+					local control = original(self, config)
+
+					-- copies made with :Share() are skipped, as is anything with All = false
+					if not config.Linked and config.All ~= false then
+						if added == 0 then
+							allTab:CreateSection(name)
+							lastElement.LayoutOrder = tabIndex * 1000
+						end
+
+						added = added + 1
+						control:Share(allTab)
+						lastElement.LayoutOrder = tabIndex * 1000 + added
+					end
+
+					return control
+				end
+			end
 		end
 
 		return tab
+	end
+
+	if options.AllTab ~= false then
+		allTab = window:CreateTab('All')
 	end
 
 	local destroyed = false
