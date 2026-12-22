@@ -416,7 +416,7 @@ local function Shine(parent)
 end
 
 -- Aurora glows, drifting particles and constellation lines behind the window
-local function CreateBackdrop(main, width, height, count, scale, Connect)
+local function CreateBackdrop(main, width, height, count, scale, Connect, adaptive)
 	local layer = Box(main, UDim2.fromOffset(width, height), nil, false)
 	layer.Name = 'Backdrop'
 	layer.ZIndex = 0
@@ -434,6 +434,24 @@ local function CreateBackdrop(main, width, height, count, scale, Connect)
 		orb.Position = left
 		Loop(orb, { Position = right }, 11 + index * 3, true)
 	end
+
+	-- far stars: twinkle through engine tweens, so they cost no script time
+	for index = 1, 16 do
+		local star = Dot(layer, math.random(1, 2), White, 0.9)
+		star.Position = UDim2.fromOffset(math.random(10, width - 10), math.random(10, height - 10))
+		Loop(star, { BackgroundTransparency = 0.45 }, 0.8 + math.random() * 1.8, true)
+	end
+
+	-- shooting star (rotated objects are not clipped, so its path stays inside)
+	local comet = Box(layer, UDim2.fromOffset(64, 2), nil, White, 2)
+	comet.AnchorPoint = Vector2.new(0.5, 0.5)
+	comet.Rotation = 25
+	comet.BackgroundTransparency = 1
+	Create('UIGradient', {
+		Color = ColorSequence.new(Theme.Accent, White),
+		Transparency = NumberSequence.new(1, 0)
+	}, comet)
+	local untilComet = 2
 
 	local particles, lines = {}, {}
 	for index = 1, count do
@@ -464,11 +482,35 @@ local function CreateBackdrop(main, width, height, count, scale, Connect)
 		end
 	end)
 
+	local active = #particles
+	local lineCap = #lines
+	local frames, elapsed = 0, 0
+
+	-- push particles away from a point
+	local function Blast(x, y, force)
+		for _, p in ipairs(particles) do
+			local dx, dy = p.x - x, p.y - y
+			local distance = math.sqrt(dx * dx + dy * dy)
+			if distance > 0.1 and distance < 160 then
+				local push = (1 - distance / 160) * force
+				p.pushX = p.pushX + dx / distance * push
+				p.pushY = p.pushY + dy / distance * push
+			end
+		end
+	end
+
+	Connect(main.InputBegan, function(input)
+		if IsPress(input) and scale.Scale > 0 then
+			local offset = (Vector2.new(input.Position.X, input.Position.Y) - layer.AbsolutePosition) / scale.Scale
+			Blast(offset.X, offset.Y, 80)
+		end
+	end)
+
 	local used = 0
 	local function Link(ax, ay, bx, by, reach)
 		local dx, dy = bx - ax, by - ay
 		local distance = math.sqrt(dx * dx + dy * dy)
-		if distance >= reach or used >= #lines then
+		if distance >= reach or used >= lineCap then
 			return
 		end
 		used = used + 1
@@ -482,12 +524,41 @@ local function CreateBackdrop(main, width, height, count, scale, Connect)
 
 	local waited = 0
 	Connect(RunService.RenderStepped, function(delta)
+		if not main.Visible or not layer.Visible then
+			return
+		end
 		waited = waited + delta
-		if waited < 1 / 45 or not main.Visible or not layer.Visible then
+		frames = frames + 1
+		elapsed = elapsed + delta
+		if waited < 1 / 45 then
 			return
 		end
 		local step = math.min(waited, 0.1)
+		-- drop particles when the frame rate is low, bring them back when it recovers
 		waited = 0
+		if adaptive and elapsed >= 2 then
+			local rate = frames / elapsed
+			frames, elapsed = 0, 0
+			if rate < 40 then
+				active = math.max(math.min(10, #particles), math.floor(active * 0.7))
+			elseif rate > 52 then
+				active = math.min(#particles, active + 3)
+			end
+			lineCap = math.min(#lines, math.floor(active * 1.5))
+			for index, p in ipairs(particles) do
+				p.dot.Visible = index <= active
+			end
+		end
+
+		untilComet = untilComet - step
+		if untilComet <= 0 and active == #particles then
+			untilComet = 3 + math.random() * 4
+			local x, y = math.random(50, width - 200), math.random(30, height - 110)
+			comet.Position = UDim2.fromOffset(x, y)
+			comet.BackgroundTransparency = 0
+			Tween(comet, { Position = UDim2.fromOffset(x + 145, y + 68), BackgroundTransparency = 1 },
+				0.8, Enum.EasingStyle.Sine)
+		end
 
 		local mouseX, mouseY
 		if pointer and scale.Scale > 0 then
@@ -498,7 +569,8 @@ local function CreateBackdrop(main, width, height, count, scale, Connect)
 		end
 
 		local now = os.clock()
-		for _, p in ipairs(particles) do
+		for index = 1, active do
+			local p = particles[index]
 			if mouseX then
 				local dx, dy = p.x - mouseX, p.y - mouseY
 				local distance = math.sqrt(dx * dx + dy * dy)
@@ -520,12 +592,12 @@ local function CreateBackdrop(main, width, height, count, scale, Connect)
 		end
 
 		used = 0
-		for a = 1, #particles do
+		for a = 1, active do
 			local p = particles[a]
 			if mouseX then
 				Link(p.x, p.y, mouseX, mouseY, 100)
 			end
-			for b = a + 1, #particles do
+			for b = a + 1, active do
 				Link(p.x, p.y, particles[b].x, particles[b].y, 70)
 			end
 		end
@@ -534,7 +606,7 @@ local function CreateBackdrop(main, width, height, count, scale, Connect)
 		end
 	end)
 
-	return layer
+	return { layer = layer, Blast = Blast }
 end
 
 -- Library:Message('text') or Library:Message({ Title, Text, Type, Buttons, Duration })
@@ -627,7 +699,15 @@ function Library:Message(config)
 	Tween(toast, { Position = UDim2.fromOffset(2, 2) }, 0.3)
 	-- with buttons it waits for a click, unless a Duration is given
 	local duration = config.Duration or (#buttons == 0 and 5)
+	task.delay(0.3, function()
+		if holder.Parent then
+			Shine(toast)
+		end
+	end)
 	if duration then
+		local timer = Box(toast, UDim2.new(1, -24, 0, 2), UDim2.new(0, 12, 1, -3), color, 2)
+		TweenService:Create(timer, TweenInfo.new(duration, Enum.EasingStyle.Linear),
+			{ Size = UDim2.fromOffset(0, 2) }):Play()
 		task.delay(duration, Dismiss)
 	end
 	return { Close = Dismiss }
@@ -741,9 +821,12 @@ function Library:CreateWindow(options)
 	local borderLight = Create('UIGradient', {
 		Color = ColorSequence.new({
 			ColorSequenceKeypoint.new(0, Theme.Accent),
-			ColorSequenceKeypoint.new(0.3, Theme.Border),
-			ColorSequenceKeypoint.new(0.7, Theme.Border),
-			ColorSequenceKeypoint.new(1, Theme.AccentAlt)
+			ColorSequenceKeypoint.new(0.18, Theme.Border),
+			ColorSequenceKeypoint.new(0.32, Theme.Border),
+			ColorSequenceKeypoint.new(0.5, Theme.AccentAlt),
+			ColorSequenceKeypoint.new(0.68, Theme.Border),
+			ColorSequenceKeypoint.new(0.82, Theme.Border),
+			ColorSequenceKeypoint.new(1, Theme.Accent)
 		})
 	}, border)
 	TweenService:Create(borderLight, TweenInfo.new(8, Enum.EasingStyle.Linear,
@@ -787,7 +870,7 @@ function Library:CreateWindow(options)
 
 	local backdrop
 	if particleCount > 0 then
-		backdrop = CreateBackdrop(main, width, height, particleCount, scale, Connect)
+		backdrop = CreateBackdrop(main, width, height, particleCount, scale, Connect, options.AutoQuality ~= false)
 	end
 
 	-- Ripple where a button was pressed
@@ -919,6 +1002,39 @@ function Library:CreateWindow(options)
 		PaddingRight = UDim.new(0, 10)
 	}, sidebar)
 
+	-- one highlight that glides between tabs
+	local highlight = Box(body, UDim2.fromOffset(sideWidth - 20, 34), UDim2.fromOffset(10, 11), White, 8)
+	highlight.ZIndex = 0
+	highlight.Visible = false
+	Create('UIGradient', {
+		Color = ColorSequence.new(Theme.Accent, Theme.AccentAlt),
+		Transparency = NumberSequence.new(0.65, 0.93)
+	}, highlight)
+	Gradient(Box(highlight, UDim2.fromOffset(3, 18), UDim2.fromOffset(0, 8), White, 3)).Rotation = 90
+
+	local currentButton
+	local function MoveHighlight(animate)
+		if not currentButton or scale.Scale <= 0 or currentButton.AbsoluteSize.X <= 1 then
+			return
+		end
+		local offset = (currentButton.AbsolutePosition - body.AbsolutePosition) / scale.Scale
+		local position = UDim2.fromOffset(offset.X, offset.Y)
+		if animate then
+			Tween(highlight, { Position = position }, 0.3, Enum.EasingStyle.Back)
+		else
+			highlight.Position = position
+		end
+		-- hide it when the selected tab is scrolled out of the sidebar
+		highlight.Visible = offset.Y > -10 and offset.Y < height - topHeight - 90
+	end
+
+	-- one soft light that follows the cursor over whichever row is hovered
+	local spotlight = Box(nil, UDim2.new(), nil, false)
+	spotlight.ZIndex = 0
+	for _, diameter in ipairs({ 160, 120, 84, 50 }) do
+		Dot(spotlight, diameter, Theme.Accent, 0.97)
+	end
+
 	local localPlayer = Players.LocalPlayer
 	local profile = Box(body, UDim2.fromOffset(sideWidth - 16, 48), UDim2.new(0, 8, 1, -56), Theme.Secondary, 10)
 	local avatar = Create('ImageLabel', {
@@ -987,6 +1103,25 @@ function Library:CreateWindow(options)
 	Corner(reopen, 18)
 	Stroke(reopen, Theme.Accent)
 
+	local function Shockwave()
+		if not effects or destroyed or hidden then
+			return
+		end
+		local half = main.AbsoluteSize / 2
+		local center = main.AbsolutePosition - gui.AbsolutePosition + half
+		local ring = Box(gui, UDim2.fromOffset(half.X * 2, half.Y * 2),
+			UDim2.fromOffset(center.X, center.Y), false, 16)
+		ring.AnchorPoint = Vector2.new(0.5, 0.5)
+		local stroke = Stroke(ring, Theme.Accent, 0.15)
+		stroke.Thickness = 3
+		Tween(ring, { Size = UDim2.fromOffset(half.X * 2 + 70, half.Y * 2 + 70) }, 0.6)
+		Tween(stroke, { Transparency = 1, Thickness = 1, Color = Theme.AccentAlt }, 0.6)
+		task.delay(0.65, ring.Destroy, ring)
+		if backdrop then
+			backdrop.Blast(width / 2, height / 2, 100)
+		end
+	end
+
 	local function SetHidden(state)
 		hidden = state
 		if not hidden and dismissKeyPopup then
@@ -1004,6 +1139,7 @@ function Library:CreateWindow(options)
 			end
 			scale.Scale = FitScale() * 0.92
 			Tween(scale, { Scale = FitScale() }, 0.3, Enum.EasingStyle.Back)
+			task.delay(0.3, Shockwave)
 		end
 	end
 
@@ -1019,7 +1155,7 @@ function Library:CreateWindow(options)
 		search.Visible = not minimized
 		-- rotated lines ignore clipping, so hide the backdrop while minimised
 		if backdrop then
-			backdrop.Visible = not minimized
+			backdrop.layer.Visible = not minimized
 		end
 		Tween(main, { Size = minimized and UDim2.fromOffset(width, topHeight) or size }, 0.25)
 		minimize.Text = minimized and '+' or '−'
@@ -1097,8 +1233,11 @@ function Library:CreateWindow(options)
 		}, button)
 		Ripples(button, button)
 
-		local indicator = Box(button, UDim2.fromOffset(3, 0), UDim2.new(0, 0, 0.5, 0), Theme.Accent, 3)
-		indicator.AnchorPoint = Vector2.new(0, 0.5)
+		Connect(button:GetPropertyChangedSignal('AbsolutePosition'), function()
+			if currentButton == button then
+				MoveHighlight(false)
+			end
+		end)
 
 		if icon then
 			local symbol = Label(button, icon, 13, Theme.Text, Enum.Font.GothamBold)
@@ -1167,7 +1306,6 @@ function Library:CreateWindow(options)
 			page.Visible = false
 			Tween(button, { BackgroundTransparency = 1 })
 			Tween(caption, { TextColor3 = Theme.Muted })
-			Tween(indicator, { Size = UDim2.fromOffset(3, 0) })
 		end
 
 		local function Select()
@@ -1183,9 +1321,10 @@ function Library:CreateWindow(options)
 			page.Visible = true
 			page.Position = UDim2.fromOffset(0, 10)
 			Tween(page, { Position = UDim2.new() }, 0.22)
-			Tween(button, { BackgroundTransparency = 0 })
+			Tween(button, { BackgroundTransparency = 1 })
 			Tween(caption, { TextColor3 = Theme.Text })
-			Tween(indicator, { Size = UDim2.fromOffset(3, 18) })
+			currentButton = button
+			MoveHighlight(highlight.Visible)
 			if effects then
 				this.Sweep()
 			end
@@ -1214,6 +1353,26 @@ function Library:CreateWindow(options)
 				Gradient(accentBar).Rotation = 90
 			end
 			lastElement = frame
+			if effects and not plain then
+				Connect(frame.MouseEnter, function()
+					spotlight.Parent = frame
+					spotlight.Visible = false
+				end)
+				Connect(frame.InputChanged, function(input)
+					if spotlight.Parent == frame and scale.Scale > 0
+						and input.UserInputType == Enum.UserInputType.MouseMovement then
+						local offset = (Vector2.new(input.Position.X, input.Position.Y)
+							- frame.AbsolutePosition) / scale.Scale
+						spotlight.Position = UDim2.fromOffset(offset.X, offset.Y)
+						spotlight.Visible = true
+					end
+				end)
+				Connect(frame.MouseLeave, function()
+					if spotlight.Parent == frame then
+						spotlight.Visible = false
+					end
+				end)
+			end
 			table.insert(this.rows, {
 				frame = frame,
 				section = currentSection,
