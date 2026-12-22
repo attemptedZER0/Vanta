@@ -184,7 +184,7 @@ local function LoadingScreen(gui, name, duration)
 
 	Loop(orbit, { Rotation = 360 }, 1.4)
 
-	local logo = Label(card, '🔮', 28, Theme.Text, Enum.Font.GothamBlack)
+	local logo = Label(card, 'V', 28, Theme.Text, Enum.Font.GothamBlack)
 	logo.AnchorPoint = Vector2.new(0.5, 0.5)
 	logo.Position = UDim2.new(0.5, 0, 0, 62)
 	logo.Size = UDim2.fromOffset(40, 40)
@@ -547,7 +547,7 @@ function Library:CreateWindow(options)
 	}, title)
 	Loop(titleShine, { Offset = Vector2.new(1, 0) }, 2.5, false, 1)
 
-	local subtitle = Label(topbar, options.Subtitle or '🔮 Vanta', 10, Theme.Muted, Enum.Font.Gotham)
+	local subtitle = Label(topbar, options.Subtitle or 'Vanta by ZER0', 10, Theme.Muted, Enum.Font.Gotham)
 	subtitle.Position = UDim2.fromOffset(30, 26)
 	subtitle.Size = UDim2.new(1, -190, 0, 14)
 
