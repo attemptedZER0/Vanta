@@ -13,7 +13,6 @@ local library = loadstring(game:HttpGet(
 
 local window = library:CreateWindow({
 	Title = 'VANTA - BATHE DA BABY (2026)',
-	Size = UDim2.fromOffset(520, 380),
 })
 
 
