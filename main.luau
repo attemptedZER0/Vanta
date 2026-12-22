@@ -2730,7 +2730,7 @@ function Library:CreateWindow(options)
 	end)
 
 	if options.AllTab ~= false then
-		allTab = window:CreateTab('All', options.AllIcon)
+		allTab = window:CreateTab('All', { icon = 'rbxassetid://119800046596514', changesColor = true })
 	end
 
 	-- window:Notify({ Title, Text, Type = 'success' | 'warning' | 'error', Duration, Button })
