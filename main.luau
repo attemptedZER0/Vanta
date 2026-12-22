@@ -354,148 +354,100 @@ local function PlayIntro(gui, options)
 	shade:Destroy()
 end
 
-local messageQueue, messageActive = {}, false
-
-local function ShowNextMessage()
-	if messageActive then
-		return
+-- Library:Message('text') or Library:Message({ Title, Text, Type, Buttons, Duration })
+-- A pop-up in the bottom right corner. Works with or without a window.
+local function ToastHolder()
+	local parent = GetGuiParent()
+	local gui = parent:FindFirstChild('VantaMessage')
+	if not gui then
+		gui = Create('ScreenGui', {
+			Name = 'VantaMessage',
+			ResetOnSpawn = false,
+			IgnoreGuiInset = true,
+			DisplayOrder = 200,
+			ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+		}, parent)
+		local list = Box(gui, UDim2.new(0, 270, 1, -28), UDim2.new(1, -14, 1, -14), false)
+		list.Name = 'Toasts'
+		list.AnchorPoint = Vector2.new(1, 1)
+		Create('UIListLayout', {
+			Padding = UDim.new(0, 8),
+			VerticalAlignment = Enum.VerticalAlignment.Bottom,
+			SortOrder = Enum.SortOrder.LayoutOrder
+		}, list)
 	end
-	local entry = table.remove(messageQueue, 1)
-	if not entry then
-		return
-	end
-	messageActive = true
+	return gui:WaitForChild('Toasts')
+end
 
-	local config = entry.config
+function Library:Message(config)
+	if type(config) ~= 'table' then
+		config = { Text = config }
+	end
 	local colors = {
 		success = Color3.fromRGB(84, 214, 140),
 		warning = Color3.fromRGB(245, 184, 70),
 		error = Color3.fromRGB(240, 86, 100)
 	}
-	local accent = colors[config.Type] or Theme.Accent
-
-	local gui = Create('ScreenGui', {
-		Name = 'VantaMessage',
-		ResetOnSpawn = false,
-		IgnoreGuiInset = true,
-		DisplayOrder = 200,
-		ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	}, GetGuiParent())
-
-	-- a button, so clicks do not fall through to the game
-	local shade = Button(gui)
-	shade.BackgroundColor3 = Color3.new(0, 0, 0)
-	shade.Modal = true
-	Tween(shade, { BackgroundTransparency = 0.45 }, 0.25)
-
+	local color = colors[config.Type] or Theme.Accent
+	local buttons = config.Buttons or {}
 	local text = tostring(config.Text or '')
-	local textHeight = game:GetService('TextService'):GetTextSize(text, 13, Enum.Font.Gotham,
-		Vector2.new(312, 10000)).Y + 2
-	local viewHeight = math.min(textHeight, 180)
-	local height = viewHeight + 126
+	local textHeight = math.clamp(game:GetService('TextService'):GetTextSize(text, 11, Enum.Font.Gotham,
+		Vector2.new(232, 1000)).Y, 14, 200)
+	local height = textHeight + 46 + (#buttons > 0 and 34 or 0)
 
-	local card = Create('CanvasGroup', {
-		Size = UDim2.fromOffset(360, height),
-		Position = UDim2.fromScale(0.5, 0.5),
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		BackgroundColor3 = Theme.Background,
-		BorderSizePixel = 0,
-		GroupTransparency = 1,
-		ZIndex = 2
-	}, gui)
-	Corner(card, 14)
-	Stroke(card, accent, 0.4)
-	local fit = ScreenFit(gui, 360, height)
-	local scale = Create('UIScale', { Scale = fit * 0.85 }, card)
-	Box(card, UDim2.new(1, 0, 0, 3), nil, accent)
+	local holder = Box(ToastHolder(), UDim2.new(1, 0, 0, height), nil, false)
+	holder.ClipsDescendants = true
+	holder.LayoutOrder = math.floor(os.clock() * 1000) % 2000000000
+	local toast = Box(holder, UDim2.new(1, -4, 1, -4), UDim2.new(1, 10, 0, 2), Theme.Secondary, 10)
+	Stroke(toast)
+	Box(toast, UDim2.new(0, 3, 1, -20), UDim2.fromOffset(8, 10), color, 3)
 
-	local heading = Label(card, config.Title or 'Vanta message', 16, Theme.Text, Enum.Font.GothamBold)
-	heading.Position = UDim2.fromOffset(20, 18)
-	heading.Size = UDim2.new(1, -40, 0, 22)
+	local heading = Label(toast, config.Title or 'Vanta', 12, Theme.Text, Enum.Font.GothamBold)
+	heading.Position = UDim2.fromOffset(20, 8)
+	heading.Size = UDim2.fromOffset(232, 16)
+	local message = Label(toast, text, 11, Theme.Muted, Enum.Font.Gotham)
+	message.Position = UDim2.fromOffset(20, 26)
+	message.Size = UDim2.fromOffset(232, textHeight)
+	message.TextWrapped = true
+	message.TextYAlignment = Enum.TextYAlignment.Top
 
-	local scroller = Create('ScrollingFrame', {
-		Position = UDim2.fromOffset(20, 50),
-		Size = UDim2.fromOffset(320, viewHeight),
-		CanvasSize = UDim2.fromOffset(0, textHeight),
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		ScrollBarThickness = 3,
-		ScrollBarImageColor3 = accent
-	}, card)
-	local body = Label(scroller, text, 13, Theme.Muted, Enum.Font.Gotham)
-	body.Size = UDim2.fromOffset(312, textHeight)
-	body.TextWrapped = true
-	body.TextTruncate = Enum.TextTruncate.None
-	body.TextYAlignment = Enum.TextYAlignment.Top
-
-	local closed = false
-	function entry.dismiss()
-		if closed then
+	local closing = false
+	local function Dismiss()
+		if closing or not holder.Parent then
 			return
 		end
-		closed = true
-		Tween(card, { GroupTransparency = 1 }, 0.2)
-		Tween(scale, { Scale = fit * 0.9 }, 0.2)
-		Tween(shade, { BackgroundTransparency = 1 }, 0.2)
-		task.delay(0.22, function()
-			gui:Destroy()
-			messageActive = false
-			ShowNextMessage()
-		end)
+		closing = true
+		Tween(toast, { Position = UDim2.new(1, 10, 0, 2) }, 0.25)
+		task.delay(0.27, holder.Destroy, holder)
 	end
 
-	local buttons = config.Buttons
-	if not buttons or #buttons == 0 then
-		buttons = { { Text = 'Got it' } }
-	end
-	local count = #buttons
-	local buttonWidth = (320 - (count - 1) * 8) / count
+	local width = (238 - (#buttons - 1) * 6) / math.max(#buttons, 1)
 	for index, info in ipairs(buttons) do
-		local button = Button(card, UDim2.fromOffset(buttonWidth, 34),
-			UDim2.fromOffset(20 + (index - 1) * (buttonWidth + 8), height - 58))
+		local button = Button(toast, UDim2.fromOffset(width, 26),
+			UDim2.fromOffset(20 + (index - 1) * (width + 6), textHeight + 34))
 		button.BackgroundTransparency = 0
-		button.BackgroundColor3 = index == 1 and accent or Theme.Input
+		button.BackgroundColor3 = Theme.Input
 		button.Text = info.Text or 'OK'
-		button.TextColor3 = White
+		button.TextColor3 = Theme.Text
 		button.TextSize = 12
 		button.Font = Enum.Font.GothamBold
 		button.TextTruncate = Enum.TextTruncate.AtEnd
-		Corner(button, 8)
+		Corner(button, 7)
 		button.MouseButton1Click:Connect(function()
-			if not closed then
-				entry.dismiss()
+			if not closing then
+				Dismiss()
 				Run(info.Callback)
 			end
 		end)
 	end
 
-	Tween(card, { GroupTransparency = 0 }, 0.25)
-	Tween(scale, { Scale = fit }, 0.35, Enum.EasingStyle.Back)
-	if config.Duration then
-		task.delay(config.Duration, entry.dismiss)
+	Tween(toast, { Position = UDim2.fromOffset(2, 2) }, 0.3)
+	-- with buttons it waits for a click, unless a Duration is given
+	local duration = config.Duration or (#buttons == 0 and 5)
+	if duration then
+		task.delay(duration, Dismiss)
 	end
-end
-
--- Library:Message('text') or Library:Message({ Title, Text, Type, Buttons, Duration })
--- Works with or without a window. Messages show one at a time.
-function Library:Message(config)
-	if type(config) ~= 'table' then
-		config = { Text = config }
-	end
-	local entry = { config = config }
-	table.insert(messageQueue, entry)
-	ShowNextMessage()
-
-	local handle = {}
-	function handle.Close()
-		local waiting = table.find(messageQueue, entry)
-		if waiting then
-			table.remove(messageQueue, waiting)
-		elseif entry.dismiss then
-			entry.dismiss()
-		end
-	end
-	return handle
+	return { Close = Dismiss }
 end
 
 function Library:CreateWindow(options)
@@ -1636,76 +1588,21 @@ function Library:CreateWindow(options)
 		allTab = window:CreateTab('All')
 	end
 
-	local toasts = Box(gui, UDim2.new(0, 270, 1, -28), UDim2.new(1, -14, 1, -14), false)
-	toasts.AnchorPoint = Vector2.new(1, 1)
-	toasts.ZIndex = 3
-	Create('UIListLayout', {
-		Padding = UDim.new(0, 8),
-		VerticalAlignment = Enum.VerticalAlignment.Bottom,
-		SortOrder = Enum.SortOrder.LayoutOrder
-	}, toasts)
-	local toastOrder = 0
-
 	-- window:Notify({ Title, Text, Type = 'success' | 'warning' | 'error', Duration, Button })
 	function window:Notify(config)
 		config = config or {}
-		if not toasts.Parent then
+		if destroyed then
 			return
 		end
-		local colors = {
-			success = Color3.fromRGB(84, 214, 140),
-			warning = Color3.fromRGB(245, 184, 70),
-			error = Color3.fromRGB(240, 86, 100)
-		}
-		local color = colors[config.Type] or Theme.Accent
-		local duration = config.Duration or 4
-		local textWidth = config.Button and 180 or 232
-		local text = tostring(config.Text or '')
-		local textHeight = game:GetService('TextService'):GetTextSize(text, 11, Enum.Font.Gotham,
-			Vector2.new(textWidth, 200)).Y
-		toastOrder = toastOrder + 1
-
-		local holder = Box(toasts, UDim2.new(1, 0, 0, math.max(textHeight, 14) + 46), nil, false)
-		holder.ClipsDescendants = true
-		holder.LayoutOrder = toastOrder
-		local toast = Box(holder, UDim2.new(1, -4, 1, -4), UDim2.new(1, 10, 0, 2), Theme.Secondary, 10)
-		Stroke(toast)
-		Box(toast, UDim2.new(0, 3, 1, -20), UDim2.fromOffset(8, 10), color, 3)
-
-		local heading = Label(toast, config.Title or 'Vanta', 12, Theme.Text, Enum.Font.GothamBold)
-		heading.Position = UDim2.fromOffset(20, 8)
-		heading.Size = UDim2.fromOffset(textWidth, 16)
-		local message = Label(toast, text, 11, Theme.Muted, Enum.Font.Gotham)
-		message.Position = UDim2.fromOffset(20, 26)
-		message.Size = UDim2.fromOffset(textWidth, textHeight)
-		message.TextWrapped = true
-		message.TextYAlignment = Enum.TextYAlignment.Top
-
-		local closing = false
-		local function Dismiss()
-			if closing or not holder.Parent then
-				return
-			end
-			closing = true
-			Tween(toast, { Position = UDim2.new(1, 10, 0, 2) }, 0.25)
-			task.delay(0.27, holder.Destroy, holder)
-		end
-
-		if config.Button then
-			local ok = Button(toast, UDim2.fromOffset(46, 26), UDim2.new(1, -54, 0.5, -13))
-			ok.BackgroundTransparency = 0
-			ok.BackgroundColor3 = Theme.Input
-			ok.Text = config.Button
-			ok.TextColor3 = Theme.Text
-			ok.TextSize = 12
-			ok.Font = Enum.Font.GothamBold
-			Corner(ok, 7)
-			ok.MouseButton1Click:Connect(Dismiss)
-		end
-
-		Tween(toast, { Position = UDim2.fromOffset(2, 2) }, 0.3)
-		task.delay(duration, Dismiss)
-		return Dismiss
+		local handle = Library:Message({
+			Title = config.Title,
+			Text = config.Text,
+			Type = config.Type,
+			Duration = config.Duration or 4,
+			Buttons = config.Button and { { Text = config.Button } }
+		})
+		window:Add(handle.Close)
+		return handle.Close
 	end
 
 	task.spawn(function()
