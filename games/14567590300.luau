@@ -92,7 +92,7 @@ gameTAB:CreateToggle({
 })
 
 gameTAB:CreateToggle({
-	Name = 'Reveal Streaks',
+	Name = 'Reveal Streaks (untested)',
 	Description = 'Reveal streaks of all players.',
 	Default = false,
 	Callback = function(value)
