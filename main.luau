@@ -583,10 +583,13 @@ end
 
 -- ============ Visual effects ============
 
+local ActiveLoops = {} -- endless animations of the window being built
+
 local function Loop(object, properties, duration, reverses, style)
 	local tween = TweenService:Create(object, TweenInfo.new(duration, style or Enum.EasingStyle.Sine,
 		Enum.EasingDirection.InOut, -1, reverses == true), properties)
 	tween:Play()
+	table.insert(ActiveLoops, tween)
 	return tween
 end
 
@@ -709,6 +712,12 @@ local function CreateBackdrop(main, width, height, count, scale, Connect, adapti
 		end
 	end)
 
+	Connect(UserInputService.InputEnded, function(input)
+		if input.UserInputType == Enum.UserInputType.Touch then
+			pointer = nil
+		end
+	end)
+
 	local limit = #particles
 	local active = #particles
 	local lineCap = #lines
@@ -734,20 +743,25 @@ local function CreateBackdrop(main, width, height, count, scale, Connect, adapti
 		end
 	end)
 
-	local used = 0
+	local style = 'Network'
+	local used, shown, ticks = 0, 0, 0
 	local function Link(ax, ay, bx, by, reach)
 		local dx, dy = bx - ax, by - ay
-		local distance = math.sqrt(dx * dx + dy * dy)
-		if distance >= reach or used >= lineCap then
+		-- compare squares first, so most pairs never need a square root
+		local squared = dx * dx + dy * dy
+		if squared >= reach * reach or used >= lineCap then
 			return
 		end
+		local distance = math.sqrt(squared)
 		used = used + 1
 		local line = lines[used]
 		line.Position = UDim2.fromOffset((ax + bx) / 2, (ay + by) / 2)
 		line.Size = UDim2.fromOffset(distance, 1)
 		line.Rotation = math.deg(math.atan2(dy, dx))
 		line.BackgroundTransparency = 0.68 + 0.32 * (distance / reach)
-		line.Visible = true
+		if used > shown then
+			line.Visible = true
+		end
 	end
 
 	local waited = 0
@@ -797,6 +811,7 @@ local function CreateBackdrop(main, width, height, count, scale, Connect, adapti
 		end
 
 		local now = os.clock()
+		ticks = ticks + 1
 		for index = 1, active do
 			local p = particles[index]
 			if mouseX then
@@ -808,30 +823,43 @@ local function CreateBackdrop(main, width, height, count, scale, Connect, adapti
 					p.pushY = p.pushY + dy / distance * force
 				end
 			end
-			p.x = p.x + (p.vx + p.pushX * 4) * step
-			p.y = p.y + (p.vy + p.pushY * 4) * step
+			local vx, vy = p.vx, p.vy
+			if style == 'Snow' then
+				vx, vy = math.sin(now + p.phase) * 9, 12 + p.phase * 4
+			elseif style == 'Embers' then
+				vx, vy = math.sin(now * 2 + p.phase) * 14, -(20 + p.phase * 6)
+			end
+			p.x = p.x + (vx + p.pushX * 4) * step
+			p.y = p.y + (vy + p.pushY * 4) * step
 			local fade = math.max(1 - step * 3, 0)
 			p.pushX, p.pushY = p.pushX * fade, p.pushY * fade
 			-- wrap round the edges
 			if p.x < 8 then p.x = width - 8 elseif p.x > width - 8 then p.x = 8 end
 			if p.y < 8 then p.y = height - 8 elseif p.y > height - 8 then p.y = 8 end
 			p.dot.Position = UDim2.fromOffset(p.x, p.y)
-			p.dot.BackgroundTransparency = 0.35 + 0.3 * math.sin(now * 2 + p.phase)
+			-- the twinkle is subtle, so a third of the dots per update is plenty
+			if (index + ticks) % 3 == 0 then
+				p.dot.BackgroundTransparency = 0.35 + 0.3 * math.sin(now * 2 + p.phase)
+			end
 		end
 
 		used = 0
-		for a = 1, active do
-			local p = particles[a]
-			if mouseX then
-				Link(p.x, p.y, mouseX, mouseY, 100)
-			end
-			for b = a + 1, active do
-				Link(p.x, p.y, particles[b].x, particles[b].y, 58)
+		if style == 'Network' then
+			for a = 1, active do
+				local p = particles[a]
+				if mouseX then
+					Link(p.x, p.y, mouseX, mouseY, 100)
+				end
+				for b = a + 1, active do
+					Link(p.x, p.y, particles[b].x, particles[b].y, 58)
+				end
 			end
 		end
-		for index = used + 1, #lines do
+		-- only touch the lines that were showing last time
+		for index = used + 1, shown do
 			lines[index].Visible = false
 		end
+		shown = used
 	end)
 
 	local function SetAmount(amount)
@@ -843,7 +871,18 @@ local function CreateBackdrop(main, width, height, count, scale, Connect, adapti
 		end
 	end
 
-	return { layer = layer, Blast = Blast, SetAmount = SetAmount }
+	local function SetStyle(name)
+		style = name
+		for index, p in ipairs(particles) do
+			if name == 'Snow' then
+				p.dot.BackgroundColor3 = White
+			else
+				p.dot.BackgroundColor3 = index % 3 == 0 and Theme.AccentAlt or Theme.Accent
+			end
+		end
+	end
+
+	return { layer = layer, Blast = Blast, SetAmount = SetAmount, SetStyle = SetStyle }
 end
 
 -- Library:Message('text') or Library:Message({ Title, Text, Type, Buttons, Duration })
@@ -1020,6 +1059,9 @@ function Library:CreateWindow(options)
 	local parent = GetGuiParent()
 	RemoveOld()
 
+	ActiveLoops = {}
+	local loops = ActiveLoops
+
 	local saving = options.Save ~= false
 	local settings = saving and LoadSettings() or {}
 	local dirty, queued = false, false
@@ -1045,6 +1087,11 @@ function Library:CreateWindow(options)
 	local particleAmount = math.clamp(tonumber(prefs.particles) or defaultParticles, 0, 60)
 	local userScale = math.clamp(tonumber(prefs.size) or 1, 0.8, 1.2)
 	local repaints = {} -- things to redraw after a theme change
+	local styleName = (prefs.style == 'Snow' or prefs.style == 'Embers') and prefs.style or 'Network'
+	local trailOn = animated
+	if type(prefs.trail) == 'boolean' then
+		trailOn = prefs.trail
+	end
 
 	local function Flush()
 		if saving and dirty then
@@ -1101,8 +1148,7 @@ function Library:CreateWindow(options)
 			ColorSequenceKeypoint.new(1, Theme.Accent)
 		})
 	}, border)
-	TweenService:Create(borderLight, TweenInfo.new(8, Enum.EasingStyle.Linear,
-		Enum.EasingDirection.InOut, -1), { Rotation = 360 }):Play()
+	Loop(borderLight, { Rotation = 360 }, 8, false, Enum.EasingStyle.Linear)
 
 	-- Static soft glow that follows the window
 	for _, layer in ipairs({ { 4, 0.86 }, { 10, 0.93 }, { 18, 0.97 } }) do
@@ -1142,6 +1188,68 @@ function Library:CreateWindow(options)
 
 	local backdrop = CreateBackdrop(main, width, height, 60, scale, Connect, options.AutoQuality ~= false)
 	backdrop.SetAmount(particleAmount)
+	backdrop.SetStyle(styleName)
+
+	-- comet trail behind the mouse, drawn above everything (frames do not block clicks)
+	local overlay = Box(main, UDim2.fromOffset(width, height), nil, false)
+	overlay.ZIndex = 6
+	local trail = {}
+	for index = 1, 10 do
+		local dot = Dot(overlay, 8 - math.floor(index * 0.6), index % 2 == 0 and Theme.AccentAlt or Theme.Accent,
+			0.15 + index * 0.075)
+		dot.Visible = false
+		trail[index] = { dot = dot, x = 0, y = 0 }
+	end
+	local mouse
+	local trailing = false
+	Connect(UserInputService.InputChanged, function(input)
+		if input.UserInputType == Enum.UserInputType.MouseMovement then
+			mouse = Vector2.new(input.Position.X, input.Position.Y)
+		end
+	end)
+	local function HideTrail()
+		if trailing then
+			trailing = false
+			for _, point in ipairs(trail) do
+				point.dot.Visible = false
+			end
+		end
+	end
+	Connect(RunService.RenderStepped, function(delta)
+		if not trailOn or not mouse or not main.Visible or scale.Scale <= 0 then
+			HideTrail()
+			return
+		end
+		local offset = (mouse - overlay.AbsolutePosition) / scale.Scale
+		if offset.X < 0 or offset.Y < 0 or offset.X > width or offset.Y > main.AbsoluteSize.Y / scale.Scale then
+			HideTrail()
+			return
+		end
+		local follow = math.min(delta * 28, 1)
+		local x, y = offset.X, offset.Y
+		local moving = false
+		for _, point in ipairs(trail) do
+			if not trailing then
+				point.x, point.y = x, y
+			end
+			local dx, dy = x - point.x, y - point.y
+			if dx * dx + dy * dy > 0.3 then
+				moving = true
+				point.x, point.y = point.x + dx * follow, point.y + dy * follow
+				point.dot.Position = UDim2.fromOffset(point.x, point.y)
+				point.dot.Visible = true
+			else
+				point.dot.Visible = false
+			end
+			x, y = point.x, point.y
+		end
+		trailing = true
+		if not moving then
+			for _, point in ipairs(trail) do
+				point.dot.Visible = false
+			end
+		end
+	end)
 	backdrop.layer.Visible = particleAmount > 0
 
 	-- Ripple where a button was pressed
@@ -1397,7 +1505,20 @@ function Library:CreateWindow(options)
 		backdrop.Blast(width / 2, height / 2, 100)
 	end
 
+	local function SetPlaying(playing)
+		for _, tween in ipairs(loops) do
+			if playing then
+				tween:Play()
+			else
+				tween:Pause()
+			end
+		end
+	end
+
+	local visibilityChange = 0
 	local function SetHidden(state)
+		visibilityChange = visibilityChange + 1
+		local change = visibilityChange
 		hidden = state
 		if not hidden and dismissKeyPopup then
 			dismissKeyPopup()
@@ -1406,9 +1527,25 @@ function Library:CreateWindow(options)
 		if not ready then
 			return
 		end
-		main.Visible = not hidden
 		reopen.Visible = hidden and UserInputService.TouchEnabled
-		if not hidden then
+		if hidden then
+			local function Finish()
+				if change ~= visibilityChange or destroyed then
+					return
+				end
+				main.Visible = false
+				scale.Scale = FitScale()
+				SetPlaying(false) -- nothing keeps animating out of sight
+			end
+			if effects and main.Visible then
+				Tween(scale, { Scale = FitScale() * 0.86 }, 0.16)
+				task.delay(0.16, Finish)
+			else
+				Finish()
+			end
+		else
+			main.Visible = true
+			SetPlaying(true)
 			if effects and currentTab then
 				currentTab.Sweep()
 			end
@@ -1523,7 +1660,9 @@ function Library:CreateWindow(options)
 		end
 		local isImage = type(image) == 'string' and string.find(image, '^rbx') ~= nil
 
-		local badge = Box(button, UDim2.fromOffset(20, 20), UDim2.fromOffset(9, 7), Theme.Input, 6)
+		local badge = Box(button, UDim2.fromOffset(20, 20), UDim2.fromOffset(19, 17), Theme.Input, 6)
+		badge.AnchorPoint = Vector2.new(0.5, 0.5)
+		local badgePop = Create('UIScale', { Scale = 1 }, badge)
 		local picture
 		if isImage then
 			-- pictures sit straight on the tab, without a square behind them
@@ -1566,6 +1705,35 @@ function Library:CreateWindow(options)
 		}, page)
 
 		local this = { rows = {}, sections = {} }
+
+		-- the tab name unscrambles itself when picked (plain ASCII names only)
+		local decoding = 0
+		local function Decode()
+			local text = tostring(name or 'Tab')
+			if string.find(text, '[^ -~]') then
+				return
+			end
+			decoding = decoding + 1
+			local turn = decoding
+			task.spawn(function()
+				local glyphs = '#%&*+=?<>/'
+				for shown = 0, #text - 1 do
+					if turn ~= decoding or not caption.Parent then
+						return
+					end
+					local scrambled = string.sub(text, 1, shown)
+					for _ = shown + 1, #text do
+						local pick = math.random(1, #glyphs)
+						scrambled = scrambled .. string.sub(glyphs, pick, pick)
+					end
+					caption.Text = scrambled
+					task.wait(0.025)
+				end
+				if turn == decoding then
+					caption.Text = text
+				end
+			end)
+		end
 
 		-- light sweeps down the rows one after another
 		function this.Sweep()
@@ -1637,6 +1805,9 @@ function Library:CreateWindow(options)
 			end
 			MoveHighlight(highlight.Visible)
 			if effects then
+				badgePop.Scale = 0.55
+				Tween(badgePop, { Scale = 1 }, 0.35, Enum.EasingStyle.Back)
+				Decode()
 				this.Sweep()
 			end
 		end
@@ -2468,6 +2639,7 @@ function Library:CreateWindow(options)
 		for _, repaint in ipairs(repaints) do
 			repaint()
 		end
+		backdrop.SetStyle(styleName)
 	end
 
 	local panel = Create('ScrollingFrame', {
@@ -2611,14 +2783,33 @@ function Library:CreateWindow(options)
 		SavePref('particles', amount)
 	end)
 
-	Choices(4, 'Click effects', { { 'Off', false }, { 'On', true } }, function()
+	local function SetStyle(value)
+		styleName = value
+		backdrop.SetStyle(value)
+	end
+
+	Choices(4, 'Particle style', { { 'Network', 'Network' }, { 'Snow', 'Snow' }, { 'Embers', 'Embers' } }, function()
+		return styleName
+	end, function(value)
+		SetStyle(value)
+		SavePref('style', value)
+	end)
+
+	Choices(5, 'Cursor trail', { { 'Off', false }, { 'On', true } }, function()
+		return trailOn
+	end, function(state)
+		trailOn = state
+		SavePref('trail', state)
+	end)
+
+	Choices(6, 'Click effects', { { 'Off', false }, { 'On', true } }, function()
 		return effects
 	end, function(state)
 		SetEffects(state)
 		SavePref('effects', state)
 	end)
 
-	Choices(5, 'Menu size', { { 'Small', 0.85 }, { 'Normal', 1 }, { 'Large', 1.15 } }, function()
+	Choices(7, 'Menu size', { { 'Small', 0.85 }, { 'Normal', 1 }, { 'Large', 1.15 } }, function()
 		return userScale
 	end, function(value)
 		SetSize(value)
@@ -2632,7 +2823,7 @@ function Library:CreateWindow(options)
 			toggleKey = Enum.KeyCode[prefs.key]
 		end)
 	end
-	local keyCard = Card(6, 42)
+	local keyCard = Card(8, 42)
 	local keyLabel = Label(keyCard, 'Menu key', 12)
 	keyLabel.Position = UDim2.fromOffset(12, 0)
 	keyLabel.Size = UDim2.new(0, 130, 1, 0)
@@ -2657,7 +2848,7 @@ function Library:CreateWindow(options)
 	end)
 
 	local reset = TextButtonIn(panel, 'Reset to defaults', UDim2.new(1, 0, 0, 32))
-	reset.LayoutOrder = 7
+	reset.LayoutOrder = 9
 	Connect(reset.MouseButton1Click, function()
 		table.clear(prefs)
 		Remember('__vanta', prefs)
@@ -2665,6 +2856,8 @@ function Library:CreateWindow(options)
 		SetParticles(defaultParticles)
 		SetEffects(animated)
 		SetSize(1)
+		SetStyle('Network')
+		trailOn = animated
 		toggleKey = defaultKey
 		keyButton.Text = toggleKey.Name
 		Refresh()
@@ -2730,7 +2923,8 @@ function Library:CreateWindow(options)
 	end)
 
 	if options.AllTab ~= false then
-		allTab = window:CreateTab('All', { icon = 'rbxassetid://119800046596514', changesColor = true })
+		allTab = window:CreateTab('All', options.AllIcon
+			or { icon = 'rbxassetid://119800046596514', changesColor = true })
 	end
 
 	-- window:Notify({ Title, Text, Type = 'success' | 'warning' | 'error', Duration, Button })
