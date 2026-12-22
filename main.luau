@@ -354,6 +354,189 @@ local function PlayIntro(gui, options)
 	shade:Destroy()
 end
 
+-- ============ Visual effects ============
+
+local function Loop(object, properties, duration, reverses, style)
+	local tween = TweenService:Create(object, TweenInfo.new(duration, style or Enum.EasingStyle.Sine,
+		Enum.EasingDirection.InOut, -1, reverses == true), properties)
+	tween:Play()
+	return tween
+end
+
+local function Dot(parent, diameter, color, transparency)
+	local dot = Box(parent, UDim2.fromOffset(diameter, diameter), nil, color, diameter)
+	dot.AnchorPoint = Vector2.new(0.5, 0.5)
+	dot.BackgroundTransparency = transparency or 0
+	return dot
+end
+
+-- expanding circle where the user clicked (x, y are offsets inside parent)
+local function Ripple(parent, x, y)
+	local circle = Dot(parent, 0, Theme.Accent, 0.65)
+	circle.Position = UDim2.fromOffset(x, y)
+	circle.ZIndex = 4
+	Tween(circle, { Size = UDim2.fromOffset(170, 170), BackgroundTransparency = 1 }, 0.5)
+	task.delay(0.55, circle.Destroy, circle)
+end
+
+-- little spray of sparks
+local function Burst(parent, position, amount)
+	for index = 1, amount or 10 do
+		local angle = (index / (amount or 10)) * math.pi * 2 + math.random() * 0.5
+		local reach = 16 + math.random() * 18
+		local spark = Dot(parent, math.random(3, 5), index % 2 == 0 and Theme.Accent or Theme.AccentAlt)
+		spark.Position = position
+		spark.ZIndex = 5
+		Tween(spark, {
+			Position = position + UDim2.fromOffset(math.cos(angle) * reach, math.sin(angle) * reach),
+			Size = UDim2.fromOffset(0, 0),
+			BackgroundTransparency = 0.6
+		}, 0.45)
+		task.delay(0.5, spark.Destroy, spark)
+	end
+end
+
+-- a band of light that crosses a row once
+local function Shine(parent)
+	local shine = Box(parent, UDim2.fromScale(1, 1), nil, White, 9)
+	shine.ZIndex = 3
+	local gradient = Create('UIGradient', {
+		Rotation = 0,
+		Offset = Vector2.new(-1, 0),
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.35, 1),
+			NumberSequenceKeypoint.new(0.5, 0.88),
+			NumberSequenceKeypoint.new(0.65, 1),
+			NumberSequenceKeypoint.new(1, 1)
+		})
+	}, shine)
+	Tween(gradient, { Offset = Vector2.new(1, 0) }, 0.55, Enum.EasingStyle.Sine)
+	task.delay(0.6, shine.Destroy, shine)
+end
+
+-- Aurora glows, drifting particles and constellation lines behind the window
+local function CreateBackdrop(main, width, height, count, scale, Connect)
+	local layer = Box(main, UDim2.fromOffset(width, height), nil, false)
+	layer.Name = 'Backdrop'
+	layer.ZIndex = 0
+
+	-- soft blobs made of stacked faint circles
+	local diameter = math.floor(math.min(width, height) * 0.62)
+	local margin = diameter / 2 + 4
+	for index, color in ipairs({ Theme.Accent, Theme.AccentAlt }) do
+		local orb = Box(layer, UDim2.fromOffset(0, 0), nil, false)
+		for ring = 1, 7 do
+			Dot(orb, math.floor(diameter * ring / 7), color, 0.982)
+		end
+		local left = UDim2.fromOffset(margin, index == 1 and margin or height - margin)
+		local right = UDim2.fromOffset(width - margin, index == 1 and height - margin or margin)
+		orb.Position = left
+		Loop(orb, { Position = right }, 11 + index * 3, true)
+	end
+
+	local particles, lines = {}, {}
+	for index = 1, count do
+		local size = math.random(2, 4)
+		particles[index] = {
+			dot = Dot(layer, size, index % 3 == 0 and Theme.AccentAlt or Theme.Accent),
+			x = math.random(8, width - 8),
+			y = math.random(8, height - 8),
+			vx = (math.random() - 0.5) * 18,
+			vy = -(4 + math.random() * 14),
+			pushX = 0,
+			pushY = 0,
+			phase = math.random() * 6
+		}
+	end
+	for index = 1, 45 do
+		local line = Box(layer, UDim2.new(), nil, Theme.Accent)
+		line.AnchorPoint = Vector2.new(0.5, 0.5)
+		line.Visible = false
+		lines[index] = line
+	end
+
+	local pointer
+	Connect(UserInputService.InputChanged, function(input)
+		if input.UserInputType == Enum.UserInputType.MouseMovement
+			or input.UserInputType == Enum.UserInputType.Touch then
+			pointer = Vector2.new(input.Position.X, input.Position.Y)
+		end
+	end)
+
+	local used = 0
+	local function Link(ax, ay, bx, by, reach)
+		local dx, dy = bx - ax, by - ay
+		local distance = math.sqrt(dx * dx + dy * dy)
+		if distance >= reach or used >= #lines then
+			return
+		end
+		used = used + 1
+		local line = lines[used]
+		line.Position = UDim2.fromOffset((ax + bx) / 2, (ay + by) / 2)
+		line.Size = UDim2.fromOffset(distance, 1)
+		line.Rotation = math.deg(math.atan2(dy, dx))
+		line.BackgroundTransparency = 0.45 + 0.55 * (distance / reach)
+		line.Visible = true
+	end
+
+	local waited = 0
+	Connect(RunService.RenderStepped, function(delta)
+		waited = waited + delta
+		if waited < 1 / 45 or not main.Visible or not layer.Visible then
+			return
+		end
+		local step = math.min(waited, 0.1)
+		waited = 0
+
+		local mouseX, mouseY
+		if pointer and scale.Scale > 0 then
+			local offset = (pointer - layer.AbsolutePosition) / scale.Scale
+			if offset.X > 0 and offset.Y > 0 and offset.X < width and offset.Y < height then
+				mouseX, mouseY = offset.X, offset.Y
+			end
+		end
+
+		local now = os.clock()
+		for _, p in ipairs(particles) do
+			if mouseX then
+				local dx, dy = p.x - mouseX, p.y - mouseY
+				local distance = math.sqrt(dx * dx + dy * dy)
+				if distance > 0.1 and distance < 60 then
+					local force = (60 - distance) * 5 * step
+					p.pushX = p.pushX + dx / distance * force
+					p.pushY = p.pushY + dy / distance * force
+				end
+			end
+			p.x = p.x + (p.vx + p.pushX * 4) * step
+			p.y = p.y + (p.vy + p.pushY * 4) * step
+			local fade = math.max(1 - step * 3, 0)
+			p.pushX, p.pushY = p.pushX * fade, p.pushY * fade
+			-- wrap round the edges
+			if p.x < 8 then p.x = width - 8 elseif p.x > width - 8 then p.x = 8 end
+			if p.y < 8 then p.y = height - 8 elseif p.y > height - 8 then p.y = 8 end
+			p.dot.Position = UDim2.fromOffset(p.x, p.y)
+			p.dot.BackgroundTransparency = 0.35 + 0.3 * math.sin(now * 2 + p.phase)
+		end
+
+		used = 0
+		for a = 1, #particles do
+			local p = particles[a]
+			if mouseX then
+				Link(p.x, p.y, mouseX, mouseY, 100)
+			end
+			for b = a + 1, #particles do
+				Link(p.x, p.y, particles[b].x, particles[b].y, 70)
+			end
+		end
+		for index = used + 1, #lines do
+			lines[index].Visible = false
+		end
+	end)
+
+	return layer
+end
+
 -- Library:Message('text') or Library:Message({ Title, Text, Type, Buttons, Duration })
 -- A pop-up in the bottom right corner. Works with or without a window.
 local function ToastHolder()
@@ -461,6 +644,14 @@ function Library:CreateWindow(options)
 		Theme[key] = color
 	end
 
+	-- options.Effects = false turns the animated extras off
+	-- options.Particles = number of particles (default 30), or false for none
+	local effects = options.Effects ~= false
+	local particleCount = 0
+	if effects and options.Particles ~= false then
+		particleCount = math.clamp(tonumber(options.Particles) or 30, 0, 60)
+	end
+
 	local connections = {}
 	local function Connect(signal, callback)
 		local connection = signal:Connect(callback)
@@ -563,7 +754,11 @@ function Library:CreateWindow(options)
 		local glow = Box(gui, UDim2.new(), nil, false, 14)
 		glow.ZIndex = 1
 		glow.Visible = false
-		Stroke(glow, Theme.Accent, layer[2]).Thickness = layer[1]
+		local halo = Stroke(glow, Theme.Accent, layer[2])
+		halo.Thickness = layer[1]
+		if effects then
+			Loop(halo, { Transparency = math.min(layer[2] + 0.07, 1), Color = Theme.AccentAlt }, 2.6, true)
+		end
 
 		local function Follow()
 			local offset = main.AbsolutePosition - gui.AbsolutePosition
@@ -590,6 +785,24 @@ function Library:CreateWindow(options)
 		scale.Scale = FitScale()
 	end)
 
+	local backdrop
+	if particleCount > 0 then
+		backdrop = CreateBackdrop(main, width, height, particleCount, scale, Connect)
+	end
+
+	-- Ripple where a button was pressed
+	local function Ripples(hitbox, target)
+		if not effects then
+			return
+		end
+		Connect(hitbox.InputBegan, function(input)
+			if IsPress(input) and scale.Scale > 0 then
+				local offset = (Vector2.new(input.Position.X, input.Position.Y) - target.AbsolutePosition) / scale.Scale
+				Ripple(target, offset.X, offset.Y)
+			end
+		end)
+	end
+
 	-- Top bar
 	local topbar = Box(main, UDim2.new(1, 0, 0, topHeight), nil, false)
 	topbar.Active = true
@@ -598,10 +811,28 @@ function Library:CreateWindow(options)
 	Gradient(mark).Rotation = 45
 	local letter = Label(mark, string.upper(string.sub(options.Title or 'Vanta', 1, 1)), 15, White, Enum.Font.GothamBlack)
 	letter.TextXAlignment = Enum.TextXAlignment.Center
+	if effects then
+		local pulse = Stroke(mark, Theme.Accent, 0.35)
+		pulse.Thickness = 1
+		Loop(pulse, { Thickness = 5, Transparency = 0.95 }, 1.4, true)
+	end
 
 	local title = Label(topbar, options.Title or 'Vanta', 14, Theme.Text, Enum.Font.GothamBold)
 	title.Position = UDim2.fromOffset(52, 10)
 	title.Size = UDim2.new(1, -330, 0, 18)
+	if effects then
+		title.TextColor3 = White
+		local flow = Create('UIGradient', {
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Theme.Text),
+				ColorSequenceKeypoint.new(0.35, Theme.Accent),
+				ColorSequenceKeypoint.new(0.65, Theme.AccentAlt),
+				ColorSequenceKeypoint.new(1, Theme.Text)
+			}),
+			Offset = Vector2.new(-0.6, 0)
+		}, title)
+		Loop(flow, { Offset = Vector2.new(0.6, 0) }, 3.5, true)
+	end
 
 	local subtitle = Label(topbar, options.Subtitle or 'Vanta by ZER0', 10, Theme.Muted, Enum.Font.Gotham)
 	subtitle.Position = UDim2.fromOffset(52, 28)
@@ -632,7 +863,20 @@ function Library:CreateWindow(options)
 
 	-- Everything under the top bar has a fixed height, so minimising just clips it
 	local body = Box(main, UDim2.new(1, 0, 0, height - topHeight), UDim2.fromOffset(0, topHeight), false)
-	Box(body, UDim2.new(1, 0, 0, 1), nil, Theme.Border)
+	local divider = Box(body, UDim2.new(1, 0, 0, 1), nil, effects and White or Theme.Border)
+	if effects then
+		local beam = Create('UIGradient', {
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Theme.Border),
+				ColorSequenceKeypoint.new(0.35, Theme.Border),
+				ColorSequenceKeypoint.new(0.5, Theme.AccentAlt),
+				ColorSequenceKeypoint.new(0.65, Theme.Border),
+				ColorSequenceKeypoint.new(1, Theme.Border)
+			}),
+			Offset = Vector2.new(-0.7, 0)
+		}, divider)
+		Loop(beam, { Offset = Vector2.new(0.7, 0) }, 3, false)
+	end
 	Box(body, UDim2.new(0, 1, 1, 0), UDim2.fromOffset(sideWidth, 0), Theme.Border)
 
 	local dragStart, startPosition
@@ -684,6 +928,14 @@ function Library:CreateWindow(options)
 		BorderSizePixel = 0
 	}, profile)
 	Corner(avatar, 32)
+	profile.BackgroundTransparency = 0.15
+	Stroke(profile)
+	local avatarRing = Stroke(avatar, White)
+	avatarRing.Thickness = 1.5
+	local ringLight = Gradient(avatarRing)
+	if effects then
+		Loop(ringLight, { Rotation = 360 }, 3, false, Enum.EasingStyle.Linear)
+	end
 
 	local displayName = Label(profile, localPlayer.DisplayName, 11, Theme.Text, Enum.Font.GothamBold)
 	displayName.Position = UDim2.fromOffset(48, 9)
@@ -747,6 +999,9 @@ function Library:CreateWindow(options)
 		main.Visible = not hidden
 		reopen.Visible = hidden and UserInputService.TouchEnabled
 		if not hidden then
+			if effects and currentTab then
+				currentTab.Sweep()
+			end
 			scale.Scale = FitScale() * 0.92
 			Tween(scale, { Scale = FitScale() }, 0.3, Enum.EasingStyle.Back)
 		end
@@ -762,6 +1017,10 @@ function Library:CreateWindow(options)
 		end
 		minimized = not minimized
 		search.Visible = not minimized
+		-- rotated lines ignore clipping, so hide the backdrop while minimised
+		if backdrop then
+			backdrop.Visible = not minimized
+		end
 		Tween(main, { Size = minimized and UDim2.fromOffset(width, topHeight) or size }, 0.25)
 		minimize.Text = minimized and '+' or '−'
 	end)
@@ -828,9 +1087,15 @@ function Library:CreateWindow(options)
 		local tabIndex = tabCount
 
 		local button = Button(sidebar, UDim2.new(1, 0, 0, 34))
-		button.BackgroundColor3 = Theme.Element
+		button.BackgroundColor3 = White
 		button.LayoutOrder = tabIndex
+		button.ClipsDescendants = true
 		Corner(button, 8)
+		Create('UIGradient', {
+			Color = ColorSequence.new(Theme.Accent, Theme.AccentAlt),
+			Transparency = NumberSequence.new(0.7, 0.96)
+		}, button)
+		Ripples(button, button)
 
 		local indicator = Box(button, UDim2.fromOffset(3, 0), UDim2.new(0, 0, 0.5, 0), Theme.Accent, 3)
 		indicator.AnchorPoint = Vector2.new(0, 0.5)
@@ -867,6 +1132,37 @@ function Library:CreateWindow(options)
 
 		local this = { rows = {}, sections = {} }
 
+		-- light sweeps down the rows one after another
+		function this.Sweep()
+			local shown = 0
+			for _, row in ipairs(this.rows) do
+				if not row.plain and row.frame.Visible then
+					task.delay(shown * 0.045, function()
+						if row.frame.Parent then
+							Shine(row.frame)
+						end
+					end)
+					shown = shown + 1
+					if shown >= 8 then
+						break
+					end
+				end
+			end
+		end
+
+		Connect(button.MouseEnter, function()
+			if currentTab ~= this then
+				Tween(button, { BackgroundTransparency = 0.6 })
+				Tween(caption, { TextColor3 = Theme.Text })
+			end
+		end)
+		Connect(button.MouseLeave, function()
+			if currentTab ~= this then
+				Tween(button, { BackgroundTransparency = 1 })
+				Tween(caption, { TextColor3 = Theme.Muted })
+			end
+		end)
+
 		function this.Deselect()
 			page.Visible = false
 			Tween(button, { BackgroundTransparency = 1 })
@@ -890,6 +1186,9 @@ function Library:CreateWindow(options)
 			Tween(button, { BackgroundTransparency = 0 })
 			Tween(caption, { TextColor3 = Theme.Text })
 			Tween(indicator, { Size = UDim2.fromOffset(3, 18) })
+			if effects then
+				this.Sweep()
+			end
 		end
 
 		Connect(button.MouseButton1Click, Select)
@@ -900,25 +1199,40 @@ function Library:CreateWindow(options)
 		local order = 0
 		local currentSection
 
-		local function CreateElement(elementHeight, searchText)
+		local function CreateElement(elementHeight, searchText, plain)
 			order = order + 1
 			local frame = Box(page, UDim2.new(1, 0, 0, elementHeight), nil, Theme.Element, 9)
 			frame.ClipsDescendants = true
 			frame.LayoutOrder = order
+			-- slightly see-through so the particles show behind it
+			frame.BackgroundTransparency = backdrop and 0.2 or 0
 			local outline = Stroke(frame)
+			local accentBar
+			if not plain then
+				accentBar = Box(frame, UDim2.fromOffset(3, 0), UDim2.fromOffset(0, elementHeight / 2), White, 3)
+				accentBar.AnchorPoint = Vector2.new(0, 0.5)
+				Gradient(accentBar).Rotation = 90
+			end
 			lastElement = frame
 			table.insert(this.rows, {
 				frame = frame,
 				section = currentSection,
+				plain = plain,
 				text = string.lower(tostring(searchText or ''))
 			})
 			Connect(frame.MouseEnter, function()
 				Tween(frame, { BackgroundColor3 = Theme.Hover })
-				Tween(outline, { Transparency = 0, Color = Theme.Input })
+				Tween(outline, { Transparency = 0.35, Color = Theme.Accent })
+				if accentBar then
+					Tween(accentBar, { Size = UDim2.fromOffset(3, elementHeight - 20) })
+				end
 			end)
 			Connect(frame.MouseLeave, function()
 				Tween(frame, { BackgroundColor3 = Theme.Element })
-				Tween(outline, { Color = Theme.Border })
+				Tween(outline, { Transparency = 0, Color = Theme.Border })
+				if accentBar then
+					Tween(accentBar, { Size = UDim2.fromOffset(3, 0) })
+				end
 			end)
 			return frame
 		end
@@ -959,6 +1273,11 @@ function Library:CreateWindow(options)
 			section.Size = UDim2.new(1, 0, 0, 24)
 			section.LayoutOrder = order
 			section.TextYAlignment = Enum.TextYAlignment.Bottom
+			local underline = Box(section, UDim2.new(0, 46, 0, 2), UDim2.new(0, 0, 1, 2), White, 2)
+			Create('UIGradient', {
+				Color = ColorSequence.new(Theme.Accent, Theme.AccentAlt),
+				Transparency = NumberSequence.new(0, 1)
+			}, underline)
 			currentSection = section
 			lastElement = section
 			table.insert(this.sections, section)
@@ -968,7 +1287,7 @@ function Library:CreateWindow(options)
 			if type(config) ~= 'table' then
 				config = { Text = config }
 			end
-			local frame = CreateElement(36, config.Text)
+			local frame = CreateElement(36, config.Text, true)
 			frame.AutomaticSize = Enum.AutomaticSize.Y
 			local label = Label(frame, tostring(config.Text or ''), 12, Theme.Muted, Enum.Font.Gotham)
 			label.Size = UDim2.new(1, 0, 0, 36)
@@ -1008,13 +1327,22 @@ function Library:CreateWindow(options)
 			Heading(frame, config, 'Toggle', 62)
 			local switch = Box(frame, UDim2.fromOffset(38, 20), UDim2.new(1, -50, 0.5, -10),
 				value and Theme.Accent or Theme.Input, 20)
+			local glowFill = Box(switch, UDim2.fromScale(1, 1), nil, White, 20)
+			glowFill.BackgroundTransparency = value and 0 or 1
+			Gradient(glowFill)
+			local switchGlow = Stroke(switch, Theme.Accent, value and 0.6 or 1)
+			switchGlow.Thickness = 3
 			local knob = Box(switch, UDim2.fromOffset(14, 14), UDim2.fromOffset(value and 21 or 3, 3), White, 20)
+			knob.ZIndex = 2
 			local hitbox = Button(frame)
+			Ripples(hitbox, frame)
 
 			local function Show(newValue)
 				value = newValue and true or false
 				Tween(switch, { BackgroundColor3 = value and Theme.Accent or Theme.Input })
-				Tween(knob, { Position = UDim2.fromOffset(value and 21 or 3, 3) })
+				Tween(glowFill, { BackgroundTransparency = value and 0 or 1 })
+				Tween(switchGlow, { Transparency = value and 0.6 or 1 })
+				Tween(knob, { Position = UDim2.fromOffset(value and 21 or 3, 3) }, 0.3, Enum.EasingStyle.Back)
 			end
 			local group = JoinGroup(config, value, Show)
 
@@ -1029,6 +1357,9 @@ function Library:CreateWindow(options)
 			end
 			Connect(hitbox.MouseButton1Click, function()
 				Set(not value)
+				if value and effects then
+					Burst(frame, UDim2.new(1, -31, 0.5, 0))
+				end
 			end)
 
 			local control = {}
@@ -1051,7 +1382,18 @@ function Library:CreateWindow(options)
 			arrow.Position = UDim2.new(1, -26, 0, -1)
 			arrow.Size = UDim2.new(0, 14, 1, 0)
 
-			Connect(Button(frame).MouseButton1Click, function()
+			local hitbox = Button(frame)
+			Ripples(hitbox, frame)
+			Connect(hitbox.MouseEnter, function()
+				Tween(arrow, { Position = UDim2.new(1, -20, 0, -1) }, 0.25, Enum.EasingStyle.Back)
+			end)
+			Connect(hitbox.MouseLeave, function()
+				Tween(arrow, { Position = UDim2.new(1, -26, 0, -1) })
+			end)
+			Connect(hitbox.MouseButton1Click, function()
+				if effects then
+					Burst(frame, UDim2.new(1, -20, 0.5, 0))
+				end
 				flash.BackgroundTransparency = 0.7
 				Tween(flash, { BackgroundTransparency = 1 }, 0.4)
 				Run(config.Callback)
@@ -1146,6 +1488,8 @@ function Library:CreateWindow(options)
 			Gradient(fill)
 			local knob = Box(bar, UDim2.fromOffset(12, 12), UDim2.fromScale((value - minimum) / range, 0.5), White, 12)
 			knob.AnchorPoint = Vector2.new(0.5, 0.5)
+			local knobGlow = Stroke(knob, Theme.Accent, 0.55)
+			knobGlow.Thickness = 2
 
 			local function Show(newValue)
 				value = newValue
@@ -1186,10 +1530,12 @@ function Library:CreateWindow(options)
 			Draggable(hitbox, function(input)
 				page.ScrollingEnabled = false
 				Tween(knob, { Size = UDim2.fromOffset(16, 16) })
+				Tween(knobGlow, { Thickness = 6, Transparency = 0.7 })
 				Update(input)
 			end, Update, function()
 				page.ScrollingEnabled = true
 				Tween(knob, { Size = UDim2.fromOffset(12, 12) })
+				Tween(knobGlow, { Thickness = 2, Transparency = 0.55 })
 			end)
 			Connect(number.FocusLost, function()
 				Set((string.match(number.Text, '%-?%d*%.?%d+')))
@@ -1232,6 +1578,7 @@ function Library:CreateWindow(options)
 			local headerHeight = config.Description and 52 or 42
 			local frame = CreateElement(headerHeight, Words(config))
 			local header = Button(frame, UDim2.new(1, 0, 0, headerHeight))
+			Ripples(header, frame)
 			local label = Heading(header, config, 'Dropdown', 190)
 			label.TextTruncate = Enum.TextTruncate.AtEnd
 
@@ -1463,6 +1810,7 @@ function Library:CreateWindow(options)
 			local headerHeight = config.Description and 52 or 42
 			local frame = CreateElement(headerHeight, Words(config))
 			local header = Button(frame, UDim2.new(1, 0, 0, headerHeight))
+			Ripples(header, frame)
 			Heading(header, config, 'Color', 70)
 			local swatch = Box(header, UDim2.fromOffset(38, 20), UDim2.new(1, -50, 0.5, -10), value, 6)
 			Stroke(swatch, White, 0.75)
