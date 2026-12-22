@@ -118,6 +118,16 @@ playerTAB:CreateSlider({
 	end
 })
 
+gameTAB:CreateButton({
+	Name = 'Free Emotes',
+	Description = 'Receive every emote in the game.',
+	Callback = function(value)
+		if workspace:GetAttribute('LoadedEmotes') then return end
+		workspace:SetAttribute('LoadedEmotes', true)
+		
+		loadstring(game:HttpGet('https://raw.githubusercontent.com/attemptedZER0/Vanta/refs/heads/main/games/scripts/FREE%20EMOTES%20(Bathe%20Da%20Baby).luau'))()
+	end
+})
 
 
 
@@ -190,13 +200,13 @@ window:Connect(runservice.RenderStepped, function()
 					prompt.MaxActivationDistance = stats['reach']
 				end
 			end
-			
+
 			if otherCharacter and otherCharacter:FindFirstChild('Head') and otherCharacter:FindFirstChild('Head'):FindFirstChild('BillboardGui') then
 				if other:GetAttribute('Winstreak') == 0 then 
 					otherCharacter.Head.BillboardGui.Frame.Stats.Streak.Visible = false
 					continue 
 				end
-				
+
 				otherCharacter.Head.BillboardGui.Frame.Stats.Streak.Visible = (stats['revealStreaks'] and true or (other.UI_Settings:GetAttribute('Display_FlexStreak') == 'On'))
 				otherCharacter.Head.BillboardGui.Frame.Stats.Streak.Text = `🔥 {other:GetAttribute('Winstreak')}`
 			end
