@@ -1,5 +1,5 @@
 local baseUrl = 'https://raw.githubusercontent.com/attemptedZER0/Vanta/refs/heads/main/games/'
-local url = baseUrl .. tostring(game.PlaceId) .. '.luau'
+local url = baseUrl .. tostring(game.GameId) .. '.luau'
 
 local function notify(text)
     pcall(function()
