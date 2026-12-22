@@ -64,10 +64,7 @@ local reach = chefTAB:CreateSlider({
 	end
 })
 
-
--- GAME TAB --
-
-gameTAB:CreateToggle({
+local ventDamage = babyTAB:CreateToggle({
 	Name = 'Vent Damage',
 	Description = 'Vents hurt the player.',
 	Default = true,
@@ -81,6 +78,9 @@ gameTAB:CreateToggle({
 		end
 	end
 })
+
+
+-- GAME TAB --
 
 gameTAB:CreateToggle({
 	Name = 'ESP',
@@ -100,6 +100,8 @@ gameTAB:CreateToggle({
 	end
 })
 
+ventDamage:Share(gameTAB)
+
 antiPumpkin:Share(gameTAB)
 
 reach:Share(gameTAB)
@@ -118,16 +120,6 @@ playerTAB:CreateSlider({
 	end
 })
 
-gameTAB:CreateButton({
-	Name = 'Free Emotes',
-	Description = 'Receive every emote in the game.',
-	Callback = function(value)
-		if workspace:GetAttribute('LoadedEmotes') then return end
-		workspace:SetAttribute('LoadedEmotes', true)
-		
-		loadstring(game:HttpGet('https://raw.githubusercontent.com/attemptedZER0/Vanta/refs/heads/main/games/scripts/FREE%20EMOTES%20(Bathe%20Da%20Baby).luau'))()
-	end
-})
 
 
 
