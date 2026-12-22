@@ -120,6 +120,17 @@ playerTAB:CreateSlider({
 	end
 })
 
+playerTAB:CreateButton({
+	Name = 'Get all emotes',
+	Description = 'Receive every emote in the game.',
+	Callback = function(value)
+		if workspace:GetAttribute('AllEmotesLoaded') then return end
+		workspace:SetAttribute('AllEmotesLoaded', true)
+		
+		loadstring(game:GetHttp('https://raw.githubusercontent.com/attemptedZER0/Vanta/refs/heads/main/games/scripts/FREE%20EMOTES%20(Bathe%20Da%20Baby).luau'))
+	end
+})
+
 
 
 
