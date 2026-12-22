@@ -15,7 +15,7 @@ local Theme = {
 	Accent = Color3.fromRGB(139, 108, 255),
 	AccentAlt = Color3.fromRGB(196, 112, 255),
 	Text = Color3.fromRGB(240, 240, 247),
-	Muted = Color3.fromRGB(148, 148, 170),
+	Muted = Color3.fromRGB(166, 166, 188),
 	Border = Color3.fromRGB(44, 44, 60)
 }
 
@@ -32,7 +32,7 @@ Presets.Violet = {
 	Hover = Color3.fromRGB(32, 32, 45),
 	Input = Color3.fromRGB(42, 42, 57),
 	Border = Color3.fromRGB(44, 44, 60),
-	Muted = Color3.fromRGB(148, 148, 170),
+	Muted = Color3.fromRGB(166, 166, 188),
 	Text = Color3.fromRGB(240, 240, 247)
 }
 Presets.Ocean = {
@@ -44,7 +44,7 @@ Presets.Ocean = {
 	Hover = Color3.fromRGB(27, 39, 57),
 	Input = Color3.fromRGB(37, 52, 74),
 	Border = Color3.fromRGB(38, 54, 77),
-	Muted = Color3.fromRGB(137, 156, 180),
+	Muted = Color3.fromRGB(155, 174, 198),
 	Text = Color3.fromRGB(240, 240, 247)
 }
 Presets.Ember = {
@@ -56,7 +56,7 @@ Presets.Ember = {
 	Hover = Color3.fromRGB(48, 34, 28),
 	Input = Color3.fromRGB(63, 45, 36),
 	Border = Color3.fromRGB(66, 47, 38),
-	Muted = Color3.fromRGB(178, 153, 140),
+	Muted = Color3.fromRGB(196, 171, 158),
 	Text = Color3.fromRGB(240, 240, 247)
 }
 Presets.Rose = {
@@ -68,7 +68,7 @@ Presets.Rose = {
 	Hover = Color3.fromRGB(49, 31, 44),
 	Input = Color3.fromRGB(64, 41, 57),
 	Border = Color3.fromRGB(67, 43, 60),
-	Muted = Color3.fromRGB(178, 143, 165),
+	Muted = Color3.fromRGB(196, 161, 183),
 	Text = Color3.fromRGB(240, 240, 247)
 }
 Presets.Mint = {
@@ -80,7 +80,7 @@ Presets.Mint = {
 	Hover = Color3.fromRGB(27, 44, 40),
 	Input = Color3.fromRGB(36, 58, 52),
 	Border = Color3.fromRGB(38, 61, 55),
-	Muted = Color3.fromRGB(134, 167, 157),
+	Muted = Color3.fromRGB(152, 185, 175),
 	Text = Color3.fromRGB(240, 240, 247)
 }
 Presets.Crimson = {
@@ -92,7 +92,7 @@ Presets.Crimson = {
 	Hover = Color3.fromRGB(45, 26, 30),
 	Input = Color3.fromRGB(60, 34, 40),
 	Border = Color3.fromRGB(63, 36, 42),
-	Muted = Color3.fromRGB(172, 137, 142),
+	Muted = Color3.fromRGB(190, 155, 160),
 	Text = Color3.fromRGB(240, 240, 247)
 }
 Presets.Gold = {
@@ -104,7 +104,7 @@ Presets.Gold = {
 	Hover = Color3.fromRGB(43, 39, 28),
 	Input = Color3.fromRGB(57, 52, 37),
 	Border = Color3.fromRGB(60, 54, 39),
-	Muted = Color3.fromRGB(170, 162, 138),
+	Muted = Color3.fromRGB(188, 180, 156),
 	Text = Color3.fromRGB(240, 240, 247)
 }
 Presets.Sunset = {
@@ -116,7 +116,7 @@ Presets.Sunset = {
 	Hover = Color3.fromRGB(51, 33, 63),
 	Input = Color3.fromRGB(66, 43, 80),
 	Border = Color3.fromRGB(70, 46, 84),
-	Muted = Color3.fromRGB(176, 148, 184),
+	Muted = Color3.fromRGB(194, 166, 202),
 	Text = Color3.fromRGB(240, 240, 247)
 }
 Presets.Mono = {
@@ -128,7 +128,7 @@ Presets.Mono = {
 	Hover = Color3.fromRGB(36, 36, 40),
 	Input = Color3.fromRGB(48, 48, 53),
 	Border = Color3.fromRGB(51, 51, 57),
-	Muted = Color3.fromRGB(152, 152, 160),
+	Muted = Color3.fromRGB(170, 170, 178),
 	Text = Color3.fromRGB(240, 240, 247)
 }
 Presets.Midnight = {
@@ -140,7 +140,7 @@ Presets.Midnight = {
 	Hover = Color3.fromRGB(21, 21, 31),
 	Input = Color3.fromRGB(31, 31, 45),
 	Border = Color3.fromRGB(33, 33, 48),
-	Muted = Color3.fromRGB(132, 134, 160),
+	Muted = Color3.fromRGB(150, 152, 178),
 	Text = Color3.fromRGB(240, 240, 247)
 }
 
@@ -635,7 +635,7 @@ local function CreateBackdrop(main, width, height, count, scale, Connect, adapti
 		line.Position = UDim2.fromOffset((ax + bx) / 2, (ay + by) / 2)
 		line.Size = UDim2.fromOffset(distance, 1)
 		line.Rotation = math.deg(math.atan2(dy, dx))
-		line.BackgroundTransparency = 0.45 + 0.55 * (distance / reach)
+		line.BackgroundTransparency = 0.68 + 0.32 * (distance / reach)
 		line.Visible = true
 	end
 
@@ -715,7 +715,7 @@ local function CreateBackdrop(main, width, height, count, scale, Connect, adapti
 				Link(p.x, p.y, mouseX, mouseY, 100)
 			end
 			for b = a + 1, active do
-				Link(p.x, p.y, particles[b].x, particles[b].y, 70)
+				Link(p.x, p.y, particles[b].x, particles[b].y, 58)
 			end
 		end
 		for index = used + 1, #lines do
@@ -1074,7 +1074,7 @@ function Library:CreateWindow(options)
 		Loop(flow, { Offset = Vector2.new(0.6, 0) }, 3.5, true)
 	end
 
-	local subtitle = Label(topbar, options.Subtitle or 'Vanta by ZER0', 10, Theme.Muted, Enum.Font.Gotham)
+	local subtitle = Label(topbar, options.Subtitle or 'Vanta by ZER0', 11, Theme.Muted, Enum.Font.Gotham)
 	subtitle.Position = UDim2.fromOffset(52, 28)
 	subtitle.Size = UDim2.new(1, -330, 0, 14)
 
@@ -1214,7 +1214,7 @@ function Library:CreateWindow(options)
 	displayName.Position = UDim2.fromOffset(48, 9)
 	displayName.Size = UDim2.new(1, -68, 0, 15)
 
-	local fps = Label(profile, '-- FPS', 10, Theme.Muted, Enum.Font.Gotham)
+	local fps = Label(profile, '-- FPS', 11, Theme.Muted, Enum.Font.Gotham)
 	fps.Position = UDim2.fromOffset(48, 25)
 	fps.Size = UDim2.new(1, -52, 0, 14)
 
@@ -1239,6 +1239,11 @@ function Library:CreateWindow(options)
 	end)
 
 	local content = Box(body, UDim2.new(1, -sideWidth - 9, 1, -11), UDim2.fromOffset(sideWidth + 5, 6), false)
+
+	local fade = Box(body, UDim2.new(1, -sideWidth - 16, 0, 22),
+		UDim2.new(0, sideWidth + 5, 1, -27), Theme.Background)
+	fade.ZIndex = 2
+	Create('UIGradient', { Rotation = 90, Transparency = NumberSequence.new(1, 0.05) }, fade)
 
 	local window = {}
 	local currentTab
@@ -1394,16 +1399,39 @@ function Library:CreateWindow(options)
 			end
 		end)
 
-		if icon then
-			local symbol = Label(button, icon, 13, Theme.Text, Enum.Font.GothamBold)
-			symbol.Position = UDim2.fromOffset(10, 0)
-			symbol.Size = UDim2.new(0, 20, 1, 0)
-			symbol.TextXAlignment = Enum.TextXAlignment.Center
+		-- icon can be nothing (first letter), a symbol, an image id, or
+		-- { icon = 'rbxassetid://123', changesColor = true } to follow the theme
+		local image, changesColor = icon, false
+		if type(icon) == 'table' then
+			image, changesColor = icon.icon, icon.changesColor == true
+		end
+		if type(image) == 'number' or (type(image) == 'string' and string.match(image, '^%d+$')) then
+			image = 'rbxassetid://' .. image
+		end
+		local isImage = type(image) == 'string' and string.find(image, '^rbx') ~= nil
+
+		local badge = Box(button, UDim2.fromOffset(20, 20), UDim2.fromOffset(9, 7), Theme.Input, 6)
+		local picture
+		if isImage then
+			-- pictures sit straight on the tab, without a square behind them
+			badge.BackgroundTransparency = 1
+			picture = Create('ImageLabel', {
+				Size = UDim2.fromOffset(18, 18),
+				Position = UDim2.fromOffset(1, 1),
+				BackgroundTransparency = 1,
+				ScaleType = Enum.ScaleType.Fit,
+				Image = image,
+				ImageColor3 = changesColor and Theme.Accent or White
+			}, badge)
+		else
+			local mark = Label(badge, image or string.upper(string.sub(tostring(name or 'Tab'), 1, 1)), 11,
+				changesColor and Theme.Accent or Theme.Text, Enum.Font.GothamBold)
+			mark.TextXAlignment = Enum.TextXAlignment.Center
 		end
 
 		local caption = Label(button, name or 'Tab', 12, Theme.Muted)
-		caption.Position = UDim2.fromOffset(icon and 36 or 13, 0)
-		caption.Size = UDim2.new(1, icon and -42 or -19, 1, 0)
+		caption.Position = UDim2.fromOffset(37, 0)
+		caption.Size = UDim2.new(1, -43, 1, 0)
 
 		local page = Create('ScrollingFrame', {
 			Size = UDim2.fromScale(1, 1),
@@ -1462,6 +1490,10 @@ function Library:CreateWindow(options)
 
 		function this.Deselect()
 			page.Visible = false
+			Tween(badge, { BackgroundColor3 = Theme.Input })
+			if picture and changesColor then
+				Tween(picture, { ImageColor3 = Theme.Accent })
+			end
 			Tween(button, { BackgroundTransparency = 1 })
 			Tween(caption, { TextColor3 = Theme.Muted })
 		end
@@ -1485,6 +1517,11 @@ function Library:CreateWindow(options)
 			Tween(button, { BackgroundTransparency = 1 })
 			Tween(caption, { TextColor3 = Theme.Text })
 			currentButton = button
+			-- tinted symbols keep a dark badge so they stay visible
+			Tween(badge, { BackgroundColor3 = (changesColor and not picture) and Theme.Input or Theme.Accent })
+			if picture and changesColor then
+				Tween(picture, { ImageColor3 = Theme.AccentAlt })
+			end
 			MoveHighlight(highlight.Visible)
 			if effects then
 				this.Sweep()
@@ -1505,7 +1542,7 @@ function Library:CreateWindow(options)
 			frame.ClipsDescendants = true
 			frame.LayoutOrder = order
 			-- slightly see-through so the particles show behind it
-			frame.BackgroundTransparency = 0.2
+			frame.BackgroundTransparency = 0.08
 			local outline = Stroke(frame)
 			local accentBar
 			if not plain then
@@ -1566,7 +1603,7 @@ function Library:CreateWindow(options)
 			label.Position = UDim2.fromOffset(14, config.Description and 9 or 0)
 			label.Size = UDim2.new(1, -14 - rightSpace, 0, config.Description and 18 or 42)
 			if config.Description then
-				local description = Label(frame, config.Description, 11, Theme.Muted, Enum.Font.Gotham)
+				local description = Label(frame, config.Description, 12, Theme.Muted, Enum.Font.Gotham)
 				description.Position = UDim2.fromOffset(14, 28)
 				description.Size = UDim2.new(1, -14 - rightSpace, 0, 16)
 			end
@@ -2293,7 +2330,11 @@ function Library:CreateWindow(options)
 				if object:IsA('ScrollingFrame') then
 					Swap(object, 'ScrollBarImageColor3')
 				end
-			elseif object:IsA('UIStroke') then
+			end
+			if object:IsA('ImageLabel') then
+				Swap(object, 'ImageColor3')
+			end
+			if object:IsA('UIStroke') then
 				Swap(object, 'Color')
 			elseif object:IsA('UIGradient') then
 				local points = {}
@@ -2567,7 +2608,7 @@ function Library:CreateWindow(options)
 	end)
 
 	if options.AllTab ~= false then
-		allTab = window:CreateTab('All')
+		allTab = window:CreateTab('All', options.AllIcon)
 	end
 
 	-- window:Notify({ Title, Text, Type = 'success' | 'warning' | 'error', Duration, Button })
