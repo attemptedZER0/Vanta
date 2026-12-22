@@ -135,6 +135,23 @@ local function RemoveOld()
 	end
 end
 
+-- Gets rid of anything that was handed to window:Add
+local function Cleanup(item)
+	local kind = typeof(item)
+
+	pcall(function()
+		if kind == 'Instance' then
+			item:Destroy()
+		elseif kind == 'RBXScriptConnection' then
+			item:Disconnect()
+		elseif kind == 'function' then
+			task.spawn(item)
+		elseif kind == 'thread' then
+			task.cancel(item)
+		end
+	end)
+end
+
 local function IsPress(input)
 	return input.UserInputType == Enum.UserInputType.MouseButton1
 		or input.UserInputType == Enum.UserInputType.Touch
@@ -926,6 +943,19 @@ function Library:CreateWindow(options)
 	end
 
 	local destroyed = false
+	local tracked = {}
+
+	-- Anything added here is removed with the window, including by a newer window.
+	-- Accepts instances, connections, functions and task threads.
+	function window:Add(item)
+		if destroyed then
+			Cleanup(item)
+		else
+			table.insert(tracked, item)
+		end
+
+		return item
+	end
 
 	function window:Destroy()
 		if destroyed then
@@ -939,6 +969,13 @@ function Library:CreateWindow(options)
 		end
 
 		table.clear(connections)
+
+		-- Newest first, so things are undone in reverse order
+		for index = #tracked, 1, -1 do
+			Cleanup(tracked[index])
+		end
+
+		table.clear(tracked)
 		gui:Destroy()
 	end
 
