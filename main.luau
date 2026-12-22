@@ -440,8 +440,92 @@ local function PlayIntro(gui, options)
 	percent.Size = UDim2.fromOffset(200, 14)
 	percent.TextXAlignment = Enum.TextXAlignment.Center
 
+	local extras = options.Effects ~= false
+
+	-- sparks live outside the card so they are not cut off at its edges
+	local stage = Box(gui, UDim2.new(), UDim2.new(0.5, 0, 0.5, -40 * fit), false)
+	stage.ZIndex = 12
+	Create('UIScale', { Scale = fit }, stage)
+
+	local function Spark(diameter, color)
+		local spark = Box(stage, UDim2.fromOffset(diameter, diameter), nil, color, diameter)
+		spark.AnchorPoint = Vector2.new(0.5, 0.5)
+		return spark
+	end
+
+	local function At(angle, radius)
+		return UDim2.fromOffset(math.cos(angle) * radius, math.sin(angle) * radius)
+	end
+
+	local function Explode(amount, reach, time)
+		for index = 1, amount do
+			local angle = index / amount * math.pi * 2 + math.random() * 0.3
+			local spark = Spark(math.random(3, 6), index % 3 == 0 and White
+				or index % 2 == 0 and Theme.Accent or Theme.AccentAlt)
+			spark.Position = At(angle, 30)
+			Tween(spark, {
+				Position = At(angle, reach * (0.6 + math.random() * 0.6)),
+				Size = UDim2.fromOffset(0, 0),
+				BackgroundTransparency = 0.7
+			}, time)
+			task.delay(time + 0.05, spark.Destroy, spark)
+		end
+	end
+
+	local satellites = {}
+	if extras then
+		-- energy gathers into the middle just before the logo lands
+		for index = 1, 30 do
+			local angle = index / 30 * math.pi * 2 + math.random() * 0.4
+			local spark = Spark(math.random(3, 6), index % 2 == 0 and Theme.Accent or Theme.AccentAlt)
+			spark.Position = At(angle, 130 + math.random() * 120)
+			spark.BackgroundTransparency = 1
+			TweenService:Create(spark, TweenInfo.new(0.3 + math.random() * 0.17, Enum.EasingStyle.Quad,
+				Enum.EasingDirection.In), {
+				Position = At(angle, 6),
+				Size = UDim2.fromOffset(1, 1),
+				BackgroundTransparency = 0
+			}):Play()
+			task.delay(0.5, spark.Destroy, spark)
+		end
+
+		-- three lights with tails that orbit once the logo is in place
+		for orbit = 1, 3 do
+			for tail = 1, 5 do
+				local spark = Spark(8 - tail, orbit == 2 and Theme.AccentAlt or Theme.Accent)
+				spark.Visible = false
+				table.insert(satellites, { dot = spark, orbit = orbit, tail = tail })
+			end
+		end
+
+		-- gradient shimmer across the title
+		title.TextColor3 = White
+		local shimmer = Create('UIGradient', {
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Theme.Text),
+				ColorSequenceKeypoint.new(0.4, Theme.Accent),
+				ColorSequenceKeypoint.new(0.6, Theme.AccentAlt),
+				ColorSequenceKeypoint.new(1, Theme.Text)
+			}),
+			Offset = Vector2.new(-1, 0)
+		}, title)
+		Tween(shimmer, { Offset = Vector2.new(1, 0) }, duration, Enum.EasingStyle.Linear)
+	end
+
+	local head = Box(fill, UDim2.fromOffset(9, 9), UDim2.fromScale(1, 0.5), White, 9)
+	head.AnchorPoint = Vector2.new(0.5, 0.5)
+	local headGlow = Stroke(head, Theme.AccentAlt, 0.5)
+	headGlow.Thickness = 4
+
+	local skipped = false
+	local skip = Button(gui)
+	skip.ZIndex = 13
+	skip.MouseButton1Click:Connect(function()
+		skipped = true
+	end)
+
 	local start, landed = os.clock(), false
-	while card.Parent and os.clock() - start < duration do
+	while card.Parent and not skipped and os.clock() - start < duration do
 		if not landed and os.clock() - start > 0.45 then
 			landed = true
 			waveStroke.Transparency = 0.1
@@ -450,16 +534,42 @@ local function PlayIntro(gui, options)
 			Tween(letter, { TextTransparency = 0 }, 0.3)
 			Tween(title, { MaxVisibleGraphemes = utf8.len(name) or #name }, 0.5, Enum.EasingStyle.Linear)
 			Tween(subtitle, { TextTransparency = 0 }, 0.8)
+			if extras then
+				Explode(28, 150, 0.8)
+				mark.Size = UDim2.fromOffset(82, 82)
+				Tween(mark, { Size = UDim2.fromOffset(66, 66), Rotation = 0 }, 0.45, Enum.EasingStyle.Back)
+			end
+		end
+		if landed then
+			local now = os.clock() - start
+			for _, satellite in ipairs(satellites) do
+				local angle = now * 3.2 + satellite.orbit * math.pi * 2 / 3 - satellite.tail * 0.14
+				satellite.dot.Visible = true
+				satellite.dot.Position = At(angle, 68)
+				satellite.dot.BackgroundTransparency = (satellite.tail - 1) * 0.18
+			end
 		end
 		local width = track.AbsoluteSize.X
 		if width > 0 then
-			percent.Text = math.floor(math.clamp(fill.AbsoluteSize.X / width, 0, 1) * 100 + 0.5) .. '%'
+			local done = math.clamp(fill.AbsoluteSize.X / width, 0, 1)
+			local status = done < 0.35 and 'Loading theme' or done < 0.7 and 'Building interface' or 'Almost ready'
+			percent.Text = status .. '  ·  ' .. math.floor(done * 100 + 0.5) .. '%'
 		end
 		task.wait()
 	end
 
+	skip:Destroy()
 	if card.Parent then
-		percent.Text = '100%'
+		percent.Text = 'Ready  ·  100%'
+		fill.Size = UDim2.fromScale(1, 1)
+		if extras then
+			for _, satellite in ipairs(satellites) do
+				satellite.dot.Visible = false
+			end
+			Explode(36, 230, 0.55)
+			Tween(ring, { Size = UDim2.fromOffset(240, 240) }, 0.35)
+			Tween(ringStroke, { Transparency = 1 }, 0.35)
+		end
 		task.wait(0.15)
 		Tween(scale, { Scale = fit * 1.15 }, 0.35)
 		Tween(card, { GroupTransparency = 1 }, 0.35)
@@ -468,6 +578,7 @@ local function PlayIntro(gui, options)
 	end
 	card:Destroy()
 	shade:Destroy()
+	task.delay(0.4, stage.Destroy, stage)
 end
 
 -- ============ Visual effects ============
