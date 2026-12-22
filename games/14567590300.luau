@@ -17,10 +17,10 @@ local window = library:CreateWindow({
 
 
 -- TABS --
-local gameTAB = window:CreateTab('Game')
-local playerTAB = window:CreateTab('Player')
-local chefTAB = window:CreateTab('Chef')
-local babyTAB = window:CreateTab('Baby')
+local gameTAB = window:CreateTab('Game', { icon = 'rbxassetid://12684121161', changesColor = true })
+local playerTAB = window:CreateTab('Player', { icon = 'rbxassetid://117259180607823', changesColor = true })
+local chefTAB = window:CreateTab('Chef', { icon = 'rbxassetid://15696310886', changesColor = true })
+local babyTAB = window:CreateTab('Baby', { icon = 'rbxassetid://96974977822903', changesColor = true })
 
 
 -- stats --
@@ -126,7 +126,7 @@ playerTAB:CreateButton({
 	Callback = function(value)
 		if workspace:GetAttribute('AllEmotesLoaded') then return end
 		workspace:SetAttribute('AllEmotesLoaded', true)
-		
+
 		loadstring(game:HttpGet('https://raw.githubusercontent.com/attemptedZER0/Vanta/refs/heads/main/games/scripts/FREE%20EMOTES%20(Bathe%20Da%20Baby).luau'))()
 		library:Message('Successfully received all emotes!')
 	end
