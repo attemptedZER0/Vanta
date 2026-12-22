@@ -3,6 +3,7 @@ local Library = {}
 local TweenService = game:GetService('TweenService')
 local UserInputService = game:GetService('UserInputService')
 local Players = game:GetService('Players')
+local RunService = game:GetService('RunService')
 local StarterGui = game:GetService('StarterGui')
 local HttpService = game:GetService('HttpService')
 
@@ -184,7 +185,7 @@ local function LoadingScreen(gui, name, duration)
 
 	Loop(orbit, { Rotation = 360 }, 1.4)
 
-	local logo = Label(card, 'V', 28, Theme.Text, Enum.Font.GothamBlack)
+	local logo = Label(card, '🔮', 28, Theme.Text, Enum.Font.GothamBlack)
 	logo.AnchorPoint = Vector2.new(0.5, 0.5)
 	logo.Position = UDim2.new(0.5, 0, 0, 62)
 	logo.Size = UDim2.fromOffset(40, 40)
@@ -490,6 +491,35 @@ function Library:CreateWindow(options)
 	Background(main, width, height)
 	main.Visible = false
 
+	main.ZIndex = 2
+
+	-- Soft glow: layers that follow the window, each wider and fainter than the last
+	for _, layerInfo in ipairs({ { 3, 0.8 }, { 8, 0.9 }, { 15, 0.95 } }) do
+		local glow = Create('Frame', {
+			BackgroundTransparency = 1,
+			ZIndex = 1,
+			Visible = false
+		}, gui)
+		local glowCorner = Corner(glow, 14)
+		local glowStroke = Stroke(glow, Theme.Accent, layerInfo[2])
+		glowStroke.Thickness = layerInfo[1]
+		Loop(glowStroke, { Transparency = math.min(layerInfo[2] + 0.06, 0.98) }, 2, true)
+
+		local function Follow()
+			local offset = main.AbsolutePosition - gui.AbsolutePosition
+			local ratio = main.AbsoluteSize.X / math.max(width, 1)
+
+			glow.Position = UDim2.fromOffset(offset.X, offset.Y)
+			glow.Size = UDim2.fromOffset(main.AbsoluteSize.X, main.AbsoluteSize.Y)
+			glow.Visible = main.Visible and main.AbsoluteSize.X > 1
+			glowCorner.CornerRadius = UDim.new(0, 14 * math.min(ratio, 1))
+		end
+
+		for _, property in ipairs({ 'AbsolutePosition', 'AbsoluteSize', 'Visible' }) do
+			Connect(main:GetPropertyChangedSignal(property), Follow)
+		end
+	end
+
 	-- Shrinks the window on small screens and drives the open animation
 	local scale = Create('UIScale', { Scale = 1 }, main)
 
@@ -527,8 +557,50 @@ function Library:CreateWindow(options)
 	Loop(mark, { BackgroundTransparency = 0.45 }, 1.2, true)
 
 	local title = Label(topbar, options.Title or 'Vanta', 15, Theme.Text, Enum.Font.GothamBold)
-	title.Position = UDim2.fromOffset(30, 0)
-	title.Size = UDim2.new(1, -120, 1, 0)
+	title.Position = UDim2.fromOffset(30, 8)
+	title.Size = UDim2.new(1, -190, 0, 18)
+
+	local titleShine = Create('UIGradient', {
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Theme.Text),
+			ColorSequenceKeypoint.new(0.5, Theme.AccentAlt),
+			ColorSequenceKeypoint.new(1, Theme.Text)
+		}),
+		Offset = Vector2.new(-1, 0)
+	}, title)
+	Loop(titleShine, { Offset = Vector2.new(1, 0) }, 2.5, false, 1)
+
+	local subtitle = Label(topbar, options.Subtitle or '🔮 Vanta', 10, Theme.Muted, Enum.Font.Gotham)
+	subtitle.Position = UDim2.fromOffset(30, 26)
+	subtitle.Size = UDim2.new(1, -190, 0, 14)
+
+	local pill = Create('Frame', {
+		Size = UDim2.fromOffset(66, 22),
+		Position = UDim2.new(1, -146, 0, 13),
+		BackgroundColor3 = Theme.Element,
+		BorderSizePixel = 0
+	}, topbar)
+	Corner(pill, 22)
+	Stroke(pill)
+
+	local online = Dot(pill, 6, UDim2.new(0, 11, 0.5, 0), Color3.fromRGB(95, 230, 150), 0)
+	Loop(online, { BackgroundTransparency = 0.65 }, 0.9, true)
+
+	local fps = Label(pill, '-- FPS', 10, Theme.Muted, Enum.Font.GothamBold)
+	fps.Position = UDim2.fromOffset(19, 0)
+	fps.Size = UDim2.new(1, -21, 1, 0)
+
+	local frames, elapsed = 0, 0
+
+	Connect(RunService.RenderStepped, function(delta)
+		frames = frames + 1
+		elapsed = elapsed + delta
+
+		if elapsed >= 0.5 then
+			fps.Text = math.floor(frames / elapsed + 0.5) .. ' FPS'
+			frames, elapsed = 0, 0
+		end
+	end)
 
 	local divider = Create('Frame', {
 		Size = UDim2.new(1, 0, 0, 1),
@@ -728,7 +800,7 @@ function Library:CreateWindow(options)
 		end
 	end)
 
-	function window:CreateTab(name)
+	function window:CreateTab(name, icon)
 		local tab = {}
 
 		local button = Create('TextButton', {
@@ -750,9 +822,22 @@ function Library:CreateWindow(options)
 		}, button)
 		Corner(indicator, 3)
 
+		local badge = Create('Frame', {
+			Size = UDim2.fromOffset(22, 22),
+			Position = UDim2.fromOffset(8, 6),
+			BackgroundColor3 = Theme.Input,
+			BorderSizePixel = 0
+		}, button)
+		Corner(badge, 7)
+
+		-- uses your emoji if you pass one, otherwise the first letter
+		local symbol = Label(badge, icon or string.upper(string.sub(name or 'Tab', 1, 1)), 11,
+			Theme.Text, Enum.Font.GothamBold)
+		symbol.TextXAlignment = Enum.TextXAlignment.Center
+
 		local caption = Label(button, name or 'Tab', 12, Theme.Muted)
-		caption.Position = UDim2.fromOffset(12, 0)
-		caption.Size = UDim2.new(1, -18, 1, 0)
+		caption.Position = UDim2.fromOffset(38, 0)
+		caption.Size = UDim2.new(1, -44, 1, 0)
 
 		local page = Create('ScrollingFrame', {
 			Size = UDim2.fromScale(1, 1),
@@ -784,6 +869,7 @@ function Library:CreateWindow(options)
 			page.Visible = false
 			Tween(button, { BackgroundTransparency = 1 })
 			Tween(caption, { TextColor3 = Theme.Muted })
+			Tween(badge, { BackgroundColor3 = Theme.Input })
 			Tween(indicator, { Size = UDim2.fromOffset(3, 0) })
 		end
 
@@ -802,6 +888,7 @@ function Library:CreateWindow(options)
 			Tween(page, { Position = UDim2.fromOffset(0, 0) }, 0.3)
 			Tween(button, { BackgroundTransparency = 0 })
 			Tween(caption, { TextColor3 = Theme.Text })
+			Tween(badge, { BackgroundColor3 = Theme.Accent })
 			Tween(indicator, { Size = UDim2.fromOffset(3, 18) })
 		end
 
@@ -870,6 +957,21 @@ function Library:CreateWindow(options)
 			local section = Label(page, string.upper(text or 'Section'), 10, Theme.Muted, Enum.Font.GothamBold)
 			section.Size = UDim2.new(1, 0, 0, 20)
 			section.LayoutOrder = order
+
+			local line = Create('Frame', {
+				BackgroundColor3 = Theme.Accent,
+				BorderSizePixel = 0
+			}, section)
+			Gradient(line).Transparency = NumberSequence.new(0.3, 1)
+
+			local function Fit()
+				local start = section.TextBounds.X + 10
+				line.Position = UDim2.new(0, start, 0.5, 0)
+				line.Size = UDim2.new(1, -start, 0, 1)
+			end
+
+			Connect(section:GetPropertyChangedSignal('TextBounds'), Fit)
+			Fit()
 		end
 
 		function tab:CreateToggle(config)
@@ -919,8 +1021,18 @@ function Library:CreateWindow(options)
 			}, switch)
 			Corner(knob, 20)
 
+			local strip = Create('Frame', {
+				Size = UDim2.new(0, 3, 1, -18),
+				Position = UDim2.fromOffset(0, 9),
+				BackgroundColor3 = Theme.AccentAlt,
+				BackgroundTransparency = value and 0 or 1,
+				BorderSizePixel = 0
+			}, frame)
+			Corner(strip, 3)
+
 			local function Set(newValue)
 				value = newValue and true or false
+				Tween(strip, { BackgroundTransparency = value and 0 or 1 })
 
 				Tween(switch, { BackgroundColor3 = value and Theme.Accent or Theme.Input })
 				Tween(knob, { Position = value and UDim2.fromOffset(21, 3) or UDim2.fromOffset(3, 3) })
@@ -1135,6 +1247,7 @@ function Library:CreateWindow(options)
 				ZIndex = 2
 			}, bar)
 			Corner(knob, 12)
+			Stroke(knob, Theme.Accent).Thickness = 2
 
 			local function Set(newValue, onlyIfChanged)
 				newValue = tonumber(newValue)
@@ -1180,9 +1293,11 @@ function Library:CreateWindow(options)
 
 			Draggable(hitbox, function(input)
 				page.ScrollingEnabled = false
+				Tween(knob, { Size = UDim2.fromOffset(18, 18) })
 				Update(input)
 			end, Update, function()
 				page.ScrollingEnabled = true
+				Tween(knob, { Size = UDim2.fromOffset(12, 12) })
 			end)
 
 			Connect(number.FocusLost, function()
@@ -1354,7 +1469,8 @@ function Library:CreateWindow(options)
 		AnchorPoint = Vector2.new(1, 1),
 		Position = UDim2.new(1, -14, 1, -14),
 		Size = UDim2.new(0, 260, 1, -28),
-		BackgroundTransparency = 1
+		BackgroundTransparency = 1,
+		ZIndex = 3
 	}, gui)
 
 	Create('UIListLayout', {
