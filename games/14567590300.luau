@@ -161,7 +161,7 @@ window:Connect(runservice.RenderStepped, function()
 				if not highlight then
 					highlight = Instance.new('Highlight')
 					highlight.Name = other.Name
-					highlight.FillColor = Color3.fromRGB(139, 108, 255)
+					highlight.FillColor = otherCharacter:GetAttribute('IsBaby') and Color3.new(0, 1, 1) or Color3.new(1, 0, 0)
 					highlight.FillTransparency = 0.6
 					highlight.OutlineColor = Color3.new(1, 1, 1)
 					highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
