@@ -486,6 +486,14 @@ function Library:CreateWindow(options)
 			return frame
 		end
 
+		-- Small grey line under an element's name
+		local function Description(parent, text, y, rightSpace)
+			local description = Label(parent, text, 11, Theme.Muted, Enum.Font.Gotham)
+			description.Position = UDim2.fromOffset(14, y)
+			description.Size = UDim2.new(1, -14 - (rightSpace or 14), 0, 16)
+			return description
+		end
+
 		function tab:CreateSection(text)
 			order = order + 1
 
@@ -498,11 +506,17 @@ function Library:CreateWindow(options)
 			config = config or {}
 
 			local value = config.Default or false
-			local frame = CreateElement(44)
+			local frame = CreateElement(config.Description and 58 or 44)
 
 			local label = Label(frame, config.Name or 'Toggle', 13)
 			label.Position = UDim2.fromOffset(14, 0)
 			label.Size = UDim2.new(1, -70, 1, 0)
+
+			if config.Description then
+				label.Position = UDim2.fromOffset(14, 10)
+				label.Size = UDim2.new(1, -70, 0, 18)
+				Description(frame, config.Description, 31, 62)
+			end
 
 			-- The whole row is clickable, which is easier on touch screens
 			local hitbox = Create('TextButton', {
@@ -556,7 +570,7 @@ function Library:CreateWindow(options)
 		function tab:CreateButton(config)
 			config = config or {}
 
-			local frame = CreateElement(40)
+			local frame = CreateElement(config.Description and 56 or 40)
 
 			local flash = Create('Frame', {
 				Size = UDim2.fromScale(1, 1),
@@ -575,6 +589,18 @@ function Library:CreateWindow(options)
 				Font = Enum.Font.GothamMedium
 			}, frame)
 
+			if config.Description then
+				click.Text = ''
+
+				local label = Label(frame, config.Name or 'Button', 13)
+				label.Position = UDim2.fromOffset(14, 9)
+				label.Size = UDim2.new(1, -28, 0, 18)
+				label.TextXAlignment = Enum.TextXAlignment.Center
+
+				local description = Description(frame, config.Description, 30)
+				description.TextXAlignment = Enum.TextXAlignment.Center
+			end
+
 			Connect(click.MouseButton1Click, function()
 				flash.BackgroundTransparency = 0.5
 				Tween(flash, { BackgroundTransparency = 1 }, 0.35)
@@ -585,15 +611,20 @@ function Library:CreateWindow(options)
 		function tab:CreateTextbox(config)
 			config = config or {}
 
-			local frame = CreateElement(68)
+			local extra = config.Description and 16 or 0
+			local frame = CreateElement(68 + extra)
 
 			local label = Label(frame, config.Name or 'Textbox', 12)
 			label.Position = UDim2.fromOffset(14, 6)
 			label.Size = UDim2.new(1, -28, 0, 20)
 
+			if config.Description then
+				Description(frame, config.Description, 26)
+			end
+
 			local input = Create('TextBox', {
 				Size = UDim2.new(1, -24, 0, 28),
-				Position = UDim2.fromOffset(12, 31),
+				Position = UDim2.fromOffset(12, 31 + extra),
 				BackgroundColor3 = Theme.Secondary,
 				Text = config.Default or '',
 				PlaceholderText = config.Placeholder or 'Enter text...',
@@ -644,11 +675,16 @@ function Library:CreateWindow(options)
 			local range = math.max(maximum - minimum, 0.0001)
 			local value = math.clamp(config.Default or minimum, minimum, maximum)
 
-			local frame = CreateElement(62)
+			local extra = config.Description and 16 or 0
+			local frame = CreateElement(62 + extra)
 
 			local label = Label(frame, config.Name or 'Slider', 12)
 			label.Position = UDim2.fromOffset(14, 8)
 			label.Size = UDim2.new(1, -90, 0, 20)
+
+			if config.Description then
+				Description(frame, config.Description, 29, 76)
+			end
 
 			local number = Create('TextBox', {
 				Size = UDim2.fromOffset(56, 22),
@@ -667,7 +703,7 @@ function Library:CreateWindow(options)
 			-- Invisible hitbox that is much taller than the visible bar
 			local hitbox = Create('TextButton', {
 				Size = UDim2.new(1, -28, 0, 22),
-				Position = UDim2.fromOffset(14, 34),
+				Position = UDim2.fromOffset(14, 34 + extra),
 				BackgroundTransparency = 1,
 				Text = ''
 			}, frame)
@@ -764,10 +800,11 @@ function Library:CreateWindow(options)
 			local listHeight = math.min(#values, 5) * 30
 			local open = false
 
-			local frame = CreateElement(44)
+			local headerHeight = config.Description and 58 or 44
+			local frame = CreateElement(headerHeight)
 
 			local header = Create('TextButton', {
-				Size = UDim2.new(1, 0, 0, 44),
+				Size = UDim2.new(1, 0, 0, headerHeight),
 				BackgroundTransparency = 1,
 				Text = ''
 			}, frame)
@@ -786,9 +823,19 @@ function Library:CreateWindow(options)
 			arrow.Size = UDim2.new(0, 16, 1, 0)
 			arrow.TextXAlignment = Enum.TextXAlignment.Center
 
+			if config.Description then
+				label.Position = UDim2.fromOffset(14, 10)
+				label.Size = UDim2.new(0.5, -14, 0, 18)
+				current.Position = UDim2.new(0.5, 0, 0, 10)
+				current.Size = UDim2.new(0.5, -34, 0, 18)
+				arrow.Position = UDim2.new(1, -28, 0, 10)
+				arrow.Size = UDim2.fromOffset(16, 18)
+				Description(header, config.Description, 31)
+			end
+
 			local list = Create('ScrollingFrame', {
 				Size = UDim2.new(1, -16, 0, listHeight),
-				Position = UDim2.fromOffset(8, 44),
+				Position = UDim2.fromOffset(8, headerHeight),
 				BackgroundTransparency = 1,
 				BorderSizePixel = 0,
 				ScrollBarThickness = 2,
@@ -802,7 +849,7 @@ function Library:CreateWindow(options)
 
 			local function SetOpen(state)
 				open = state
-				local target = open and (44 + listHeight + 8) or 44
+				local target = open and (headerHeight + listHeight + 8) or headerHeight
 
 				Tween(frame, { Size = UDim2.new(1, 0, 0, target) })
 				Tween(arrow, { Rotation = open and 180 or 0 })
@@ -897,7 +944,7 @@ function Library:CreateWindow(options)
 
 	Connect(close.MouseButton1Click, function()
 		gui.Enabled = false
-		Notify(options.Title or 'Vanta', "Press '" .. toggleKey.Name .. "' to open")
+		Notify('Vanta', "Press '" .. toggleKey.Name .. "' to open")
 	end)
 
 	-- Lets a newer copy of the script shut this window down
