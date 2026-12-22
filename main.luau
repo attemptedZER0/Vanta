@@ -4,6 +4,7 @@ local TweenService = game:GetService('TweenService')
 local UserInputService = game:GetService('UserInputService')
 local Players = game:GetService('Players')
 local StarterGui = game:GetService('StarterGui')
+local HttpService = game:GetService('HttpService')
 
 local Theme = {
 	Background = Color3.fromRGB(14, 14, 19),
@@ -309,6 +310,51 @@ local function Cleanup(item)
 	end)
 end
 
+-- Settings are saved to the executor's workspace folder, one file per place ID
+local SaveFolder = 'Vanta'
+local CanSave = writefile ~= nil and readfile ~= nil and isfile ~= nil
+	and makefolder ~= nil and isfolder ~= nil
+
+local function SavePath()
+	return SaveFolder .. '/' .. tostring(game.PlaceId) .. '.json'
+end
+
+local function LoadSettings()
+	local data = {}
+
+	if CanSave then
+		pcall(function()
+			if isfile(SavePath()) then
+				local decoded = HttpService:JSONDecode(readfile(SavePath()))
+
+				if type(decoded) == 'table' then
+					data = decoded
+				end
+			end
+		end)
+	end
+
+	return data
+end
+
+local function WriteSettings(data)
+	if not CanSave then
+		return
+	end
+
+	local ok, problem = pcall(function()
+		if not isfolder(SaveFolder) then
+			makefolder(SaveFolder)
+		end
+
+		writefile(SavePath(), HttpService:JSONEncode(data))
+	end)
+
+	if not ok then
+		warn('Vanta: could not save settings: ' .. tostring(problem))
+	end
+end
+
 local function IsPress(input)
 	return input.UserInputType == Enum.UserInputType.MouseButton1
 		or input.UserInputType == Enum.UserInputType.Touch
@@ -381,6 +427,42 @@ function Library:CreateWindow(options)
 
 	local parent = GetGuiParent()
 	RemoveOld()
+
+	-- Loaded after RemoveOld so the old window has finished saving
+	local saving = options.Save ~= false
+	local settings = saving and LoadSettings() or {}
+	local dirty = false
+	local queued = false
+
+	if saving and not CanSave then
+		warn('Vanta: this executor has no file functions, settings will not be saved')
+	end
+
+	local function Flush()
+		if saving and dirty then
+			dirty = false
+			WriteSettings(settings)
+		end
+	end
+
+	local function Remember(key, value)
+		if not saving or not key then
+			return
+		end
+
+		settings[key] = value
+		dirty = true
+
+		-- Wait a moment so dragging a slider does not write the file constantly
+		if not queued then
+			queued = true
+
+			task.delay(0.5, function()
+				queued = false
+				Flush()
+			end)
+		end
+	end
 
 	local gui = Create('ScreenGui', {
 		Name = 'VantaUI',
@@ -495,6 +577,21 @@ function Library:CreateWindow(options)
 
 	local dragStart, startPosition
 
+	local saved = settings['window']
+
+	if type(saved) == 'table' and tonumber(saved.x) and tonumber(saved.y) then
+		local x, y = saved.x, saved.y
+		local screen = gui.AbsoluteSize
+
+		-- keep the title bar reachable if the screen is smaller than last time
+		if screen.X > 0 then
+			x = math.clamp(x, -screen.X / 2, screen.X / 2)
+			y = math.clamp(y, -screen.Y / 2, screen.Y / 2 - 48)
+		end
+
+		main.Position = UDim2.new(0.5, x, 0.5, y)
+	end
+
 	Draggable(topbar, function(input)
 		dragStart = input.Position
 		startPosition = main.Position
@@ -507,6 +604,8 @@ function Library:CreateWindow(options)
 			startPosition.Y.Scale,
 			startPosition.Y.Offset + delta.Y
 		)
+	end, function()
+		Remember('window', { x = main.Position.X.Offset, y = main.Position.Y.Offset })
 	end)
 
 	-- Sidebar
@@ -749,6 +848,22 @@ function Library:CreateWindow(options)
 			return description
 		end
 
+		-- Each element is saved as "Tab/Name" (or config.Flag if you give one)
+		local function SaveKey(config, kind)
+			if config.Save == false then
+				return nil
+			end
+
+			return config.Flag or (tostring(name) .. '/' .. kind .. '/' .. tostring(config.Name or kind))
+		end
+
+		-- Deferred so the rest of your script finishes loading before the callback runs
+		local function Restore(callback, value)
+			if callback then
+				task.defer(callback, value)
+			end
+		end
+
 		function tab:CreateSection(text)
 			order = order + 1
 
@@ -760,7 +875,15 @@ function Library:CreateWindow(options)
 		function tab:CreateToggle(config)
 			config = config or {}
 
+			local key = SaveKey(config, 'Toggle')
 			local value = config.Default or false
+			local restored = false
+
+			if key and type(settings[key]) == 'boolean' then
+				value = settings[key]
+				restored = true
+			end
+
 			local frame = CreateElement(config.Description and 58 or 44)
 
 			local label = Label(frame, config.Name or 'Toggle', 13)
@@ -802,7 +925,12 @@ function Library:CreateWindow(options)
 				Tween(switch, { BackgroundColor3 = value and Theme.Accent or Theme.Input })
 				Tween(knob, { Position = value and UDim2.fromOffset(21, 3) or UDim2.fromOffset(3, 3) })
 
+				Remember(key, value)
 				Run(config.Callback, value)
+			end
+
+			if restored then
+				Restore(config.Callback, value)
 			end
 
 			Connect(hitbox.MouseButton1Click, function()
@@ -870,6 +998,8 @@ function Library:CreateWindow(options)
 		function tab:CreateTextbox(config)
 			config = config or {}
 
+			local key = SaveKey(config, 'Textbox')
+			local restored = key ~= nil and type(settings[key]) == 'string'
 			local extra = config.Description and 16 or 0
 			local frame = CreateElement(68 + extra)
 
@@ -885,7 +1015,7 @@ function Library:CreateWindow(options)
 				Size = UDim2.new(1, -24, 0, 28),
 				Position = UDim2.fromOffset(12, 31 + extra),
 				BackgroundColor3 = Theme.Secondary,
-				Text = config.Default or '',
+				Text = restored and settings[key] or config.Default or '',
 				PlaceholderText = config.Placeholder or 'Enter text...',
 				TextColor3 = Theme.Text,
 				PlaceholderColor3 = Theme.Muted,
@@ -910,8 +1040,13 @@ function Library:CreateWindow(options)
 
 			Connect(input.FocusLost, function()
 				Tween(outline, { Color = Theme.Border })
+				Remember(key, input.Text)
 				Run(config.Callback, input.Text)
 			end)
+
+			if restored then
+				Restore(config.Callback, input.Text)
+			end
 
 			local control = {}
 
@@ -921,6 +1056,7 @@ function Library:CreateWindow(options)
 
 			function control:Set(value)
 				input.Text = tostring(value)
+				Remember(key, input.Text)
 			end
 
 			return control
@@ -933,6 +1069,13 @@ function Library:CreateWindow(options)
 			local maximum = config.Max or 100
 			local range = math.max(maximum - minimum, 0.0001)
 			local value = math.clamp(config.Default or minimum, minimum, maximum)
+			local key = SaveKey(config, 'Slider')
+			local restored = false
+
+			if key and type(settings[key]) == 'number' then
+				value = math.clamp(settings[key], minimum, maximum)
+				restored = true
+			end
 
 			local extra = config.Description and 16 or 0
 			local frame = CreateElement(62 + extra)
@@ -1012,9 +1155,17 @@ function Library:CreateWindow(options)
 				knob.Position = UDim2.fromScale(percent, 0.5)
 				number.Text = tostring(value)
 
+				if changed then
+					Remember(key, value)
+				end
+
 				if changed or not onlyIfChanged then
 					Run(config.Callback, value)
 				end
+			end
+
+			if restored then
+				Restore(config.Callback, value)
 			end
 
 			local function Update(input)
@@ -1058,6 +1209,14 @@ function Library:CreateWindow(options)
 			local selected = config.Default or values[1] or 'Select'
 			local listHeight = math.min(#values, 5) * 30
 			local open = false
+			local key = SaveKey(config, 'Dropdown')
+			local restored = false
+
+			-- only restore a choice that is still one of the options
+			if key and settings[key] ~= nil and table.find(values, settings[key]) then
+				selected = settings[key]
+				restored = true
+			end
 
 			local headerHeight = config.Description and 58 or 44
 			local frame = CreateElement(headerHeight)
@@ -1124,7 +1283,17 @@ function Library:CreateWindow(options)
 					item.TextColor3 = itemOption == option and Theme.Accent or Theme.Text
 				end
 
+				local kind = type(option)
+
+				if kind == 'string' or kind == 'number' or kind == 'boolean' then
+					Remember(key, option)
+				end
+
 				Run(config.Callback, option)
+			end
+
+			if restored then
+				Restore(config.Callback, selected)
 			end
 
 			for index, option in ipairs(values) do
@@ -1302,6 +1471,7 @@ function Library:CreateWindow(options)
 		end
 
 		destroyed = true
+		Flush()
 
 		for _, connection in ipairs(connections) do
 			connection:Disconnect()
