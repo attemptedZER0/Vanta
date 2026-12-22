@@ -15,8 +15,8 @@ local window = library:CreateWindow({
 })
 
 -- TABS --
-local gameTAB = window:CreateTab('Game')
-local playerTAB = window:CreateTab('Player')
+local gameTAB = window:CreateTab('Game', { icon = 'rbxassetid://12684121161', changesColor = true })
+local telsaTAB = window:CreateTab('Tesla', { icon = 'rbxassetid://13732918720', changesColor = true })
 
 -- stats --
 local stats = {
@@ -46,7 +46,7 @@ gameTAB:CreateToggle({
 
 -- TESLA TAB --
 
-gameTAB:CreateToggle({
+telsaTAB:CreateToggle({
 	Name = 'Infinite Speed',
 	Default = false,
 	Callback = function(value)
@@ -54,7 +54,7 @@ gameTAB:CreateToggle({
 	end
 })
 
-gameTAB:CreateToggle({
+telsaTAB:CreateToggle({
 	Name = 'Infinite Gas',
 	Default = false,
 	Callback = function(value)
