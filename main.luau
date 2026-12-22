@@ -3053,7 +3053,7 @@ function Library:CreateWindow(options)
 	discord.TextSize = 12
 	discord.BackgroundColor3 = Color3.fromRGB(88, 101, 242)
 
-	local discordLogo = 'rbxassetid://16584754883'
+	local discordLogo = 'rbxassetid://7948857489'
 	local textWidth = game:GetService('TextService'):GetTextSize(discord.Text, discord.TextSize,
 		discord.Font, Vector2.new(1000, 36)).X
 	Create('ImageLabel', {
