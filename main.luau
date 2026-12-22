@@ -648,7 +648,7 @@ end
 -- every theme has its own particle effect
 local ThemeEffects = {
 	Violet = 'Constellation', Ocean = 'Bubbles', Ember = 'Embers', Rose = 'Petals', Mint = 'Fireflies',
-	Crimson = 'Rain', Gold = 'Sparkles', Sunset = 'Waves', Mono = 'Snow', Midnight = 'Warp'
+	Crimson = 'Rain', Gold = 'Sparkles', Sunset = 'Waves', Mono = 'Snow', Midnight = 'Constellation'
 }
 
 -- Aurora glows, themed particles and a cursor light, all behind the window content
