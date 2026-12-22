@@ -610,10 +610,10 @@ local function Ripple(parent, x, y)
 end
 
 -- little spray of sparks
-local function Burst(parent, position, amount)
+local function Burst(parent, position, amount, distance)
 	for index = 1, amount or 10 do
 		local angle = (index / (amount or 10)) * math.pi * 2 + math.random() * 0.5
-		local reach = 16 + math.random() * 18
+		local reach = (distance or 16) * (1 + math.random())
 		local spark = Dot(parent, math.random(3, 5), index % 2 == 0 and Theme.Accent or Theme.AccentAlt)
 		spark.Position = position
 		spark.ZIndex = 5
@@ -645,8 +645,14 @@ local function Shine(parent)
 	task.delay(0.6, shine.Destroy, shine)
 end
 
--- Aurora glows, drifting particles and constellation lines behind the window
-local function CreateBackdrop(main, width, height, count, scale, Connect, adaptive)
+-- every theme has its own particle effect
+local ThemeEffects = {
+	Violet = 'Constellation', Ocean = 'Bubbles', Ember = 'Embers', Rose = 'Petals', Mint = 'Fireflies',
+	Crimson = 'Rain', Gold = 'Sparkles', Sunset = 'Waves', Mono = 'Snow', Midnight = 'Warp'
+}
+
+-- Aurora glows, themed particles and a cursor light, all behind the window content
+local function CreateBackdrop(main, width, height, scale, Connect, adaptive)
 	local layer = Box(main, UDim2.fromOffset(width, height), nil, false)
 	layer.Name = 'Backdrop'
 	layer.ZIndex = 0
@@ -656,8 +662,8 @@ local function CreateBackdrop(main, width, height, count, scale, Connect, adapti
 	local margin = diameter / 2 + 4
 	for index, color in ipairs({ Theme.Accent, Theme.AccentAlt }) do
 		local orb = Box(layer, UDim2.fromOffset(0, 0), nil, false)
-		for ring = 1, 7 do
-			Dot(orb, math.floor(diameter * ring / 7), color, 0.982)
+		for ring = 1, 6 do
+			Dot(orb, math.floor(diameter * ring / 6), color, 0.98)
 		end
 		local left = UDim2.fromOffset(margin, index == 1 and margin or height - margin)
 		local right = UDim2.fromOffset(width - margin, index == 1 and height - margin or margin)
@@ -665,14 +671,7 @@ local function CreateBackdrop(main, width, height, count, scale, Connect, adapti
 		Loop(orb, { Position = right }, 11 + index * 3, true)
 	end
 
-	-- far stars: twinkle through engine tweens, so they cost no script time
-	for index = 1, 16 do
-		local star = Dot(layer, math.random(1, 2), White, 0.9)
-		star.Position = UDim2.fromOffset(math.random(10, width - 10), math.random(10, height - 10))
-		Loop(star, { BackgroundTransparency = 0.45 }, 0.8 + math.random() * 1.8, true)
-	end
-
-	-- shooting star (rotated objects are not clipped, so its path stays inside)
+	-- shooting star for the night-sky themes (rotated objects are not clipped, so it stays inside)
 	local comet = Box(layer, UDim2.fromOffset(64, 2), nil, White, 2)
 	comet.AnchorPoint = Vector2.new(0.5, 0.5)
 	comet.Rotation = 25
@@ -683,25 +682,174 @@ local function CreateBackdrop(main, width, height, count, scale, Connect, adapti
 	}, comet)
 	local untilComet = 2
 
-	local particles, lines = {}, {}
-	for index = 1, count do
-		local size = math.random(2, 4)
-		particles[index] = {
-			dot = Dot(layer, size, index % 3 == 0 and Theme.AccentAlt or Theme.Accent),
-			x = math.random(8, width - 8),
-			y = math.random(8, height - 8),
-			vx = (math.random() - 0.5) * 18,
-			vy = -(4 + math.random() * 14),
-			pushX = 0,
-			pushY = 0,
-			phase = math.random() * 6
-		}
+	-- the cursor belongs to the background: a soft light with a tail, under the rows
+	local glow = Box(layer, UDim2.new(), nil, false)
+	glow.Visible = false
+	local glowCircles = {}
+	for _, size in ipairs({ 130, 92, 60, 32 }) do
+		table.insert(glowCircles, Dot(glow, size, Theme.Accent, 0.955))
 	end
+	local tail = {}
+	for index = 1, 8 do
+		local dot = Dot(layer, 9 - index, Theme.AccentAlt, 0.2 + index * 0.085)
+		dot.Visible = false
+		tail[index] = { dot = dot, x = 0, y = 0 }
+	end
+
+	local lines = {}
 	for index = 1, 45 do
 		local line = Box(layer, UDim2.new(), nil, Theme.Accent)
 		line.AnchorPoint = Vector2.new(0.5, 0.5)
 		line.Visible = false
 		lines[index] = line
+	end
+
+	local particles = {}
+	local effect = 'Constellation'
+	local amount, active, lineCap = 0, 0, 0
+	local used, shown, ticks = 0, 0, 0
+	local frames, elapsed = 0, 0
+	local cursorOn = true
+	local cursorShown = false
+	local glowX, glowY = 0, 0
+
+	local function Random(low, high)
+		return low + math.random() * (high - low)
+	end
+
+	-- builds the shape one particle needs for the current effect
+	local function Shape(index)
+		local color = index % 3 == 0 and Theme.AccentAlt or Theme.Accent
+		local p = {
+			x = Random(10, width - 10), y = Random(10, height - 10),
+			vx = Random(-9, 9), vy = -Random(4, 18),
+			ox = 0, oy = 0, pushX = 0, pushY = 0,
+			phase = Random(0, 6), size = math.random(2, 4)
+		}
+		if effect == 'Bubbles' then
+			p.size = math.random(5, 15)
+			p.dot = Dot(layer, p.size, color, 0.93)
+			Stroke(p.dot, color, 0.35)
+		elseif effect == 'Petals' then
+			p.size = math.random(7, 11)
+			p.dot = Dot(layer, p.size, index % 2 == 0 and Theme.AccentAlt or Theme.Accent, 0.25)
+			p.dot.Size = UDim2.fromOffset(p.size, math.floor(p.size * 0.6))
+		elseif effect == 'Rain' then
+			p.dot = Dot(layer, 2, color, 0.35)
+			p.dot.Size = UDim2.fromOffset(1, math.random(9, 16))
+			p.dot.Rotation = 12
+		elseif effect == 'Sparkles' then
+			p.size = math.random(7, 13)
+			p.dot = Box(layer, UDim2.new(), nil, false)
+			p.across = Dot(p.dot, 1, color)
+			p.down = Dot(p.dot, 1, color)
+		elseif effect == 'Fireflies' then
+			p.dot = Dot(layer, 3, Theme.AccentAlt)
+			p.halo = Dot(p.dot, 11, Theme.Accent, 0.8)
+			p.halo.Position = UDim2.fromScale(0.5, 0.5)
+		elseif effect == 'Snow' then
+			p.dot = Dot(layer, p.size + 1, White, 0.3)
+		elseif effect == 'Waves' then
+			p.row = index % 3
+			p.x = Random(10, width - 10)
+			p.dot = Dot(layer, 3, color, 0.25)
+		elseif effect == 'Warp' then
+			p.angle, p.distance = Random(0, math.pi * 2), Random(10, width / 2)
+			p.dot = Dot(layer, 2, index % 4 == 0 and Theme.AccentAlt or White)
+		else
+			p.dot = Dot(layer, p.size, color, 0.3)
+		end
+		return p
+	end
+
+	local function Rebuild()
+		for _, p in ipairs(particles) do
+			p.dot:Destroy()
+		end
+		particles = {}
+		for index = 1, amount do
+			particles[index] = Shape(index)
+		end
+		for _, line in ipairs(lines) do
+			line.Visible = false
+			line.BackgroundColor3 = Theme.Accent
+		end
+		shown = 0
+		active = amount
+		lineCap = math.min(#lines, math.floor(amount * 1.5))
+		comet.Visible = effect == 'Constellation' or effect == 'Warp'
+		for _, circle in ipairs(glowCircles) do
+			circle.BackgroundColor3 = Theme.Accent
+		end
+		for _, point in ipairs(tail) do
+			point.dot.BackgroundColor3 = effect == 'Snow' and White or Theme.AccentAlt
+		end
+	end
+
+	-- moves one particle along its own path and returns where it is
+	local function Move(p, step, now)
+		if effect == 'Bubbles' then
+			p.y = p.y - (10 + p.size * 1.6) * step
+			p.x = p.x + math.sin(now * 1.6 + p.phase) * 10 * step
+		elseif effect == 'Embers' then
+			p.y = p.y - (24 + p.phase * 7) * step
+			p.x = p.x + math.sin(now * 2.5 + p.phase) * 18 * step
+			-- they cool and shrink on the way up
+			local heat = math.max(p.y / height, 0.15)
+			p.dot.Size = UDim2.fromOffset(1 + 4 * heat, 1 + 4 * heat)
+			p.dot.BackgroundTransparency = 0.75 - 0.6 * heat + 0.15 * math.sin(now * 9 + p.phase)
+		elseif effect == 'Petals' then
+			p.y = p.y + (14 + p.phase * 3) * step
+			p.x = p.x + (math.sin(now + p.phase) * 22 + 6) * step
+			p.dot.Rotation = math.sin(now * 1.4 + p.phase) * 70
+		elseif effect == 'Rain' then
+			p.y = p.y + (190 + p.phase * 22) * step
+			p.x = p.x - (40 + p.phase * 4) * step
+		elseif effect == 'Sparkles' then
+			p.y = p.y + 4 * step
+			local glint = math.max(math.sin(now * 2.2 + p.phase * 2), 0)
+			local length = p.size * glint
+			p.across.Size = UDim2.fromOffset(length, 1)
+			p.down.Size = UDim2.fromOffset(1, length)
+			-- jump somewhere new while invisible
+			if glint == 0 and math.random() < 0.02 then
+				p.x, p.y = Random(10, width - 10), Random(10, height - 10)
+			end
+		elseif effect == 'Fireflies' then
+			p.phase = p.phase + Random(-2, 2) * step
+			p.x = p.x + math.cos(p.phase + now * 0.4) * 16 * step
+			p.y = p.y + math.sin(p.phase * 1.3 + now * 0.5) * 16 * step
+			local pulse = 0.5 + 0.5 * math.sin(now * 3 + p.phase * 3)
+			p.dot.BackgroundTransparency = 0.7 - 0.7 * pulse
+			p.halo.BackgroundTransparency = 0.95 - 0.2 * pulse
+		elseif effect == 'Snow' then
+			p.y = p.y + (12 + p.phase * 4) * step
+			p.x = p.x + math.sin(now + p.phase) * 9 * step
+		elseif effect == 'Waves' then
+			p.x = p.x + (16 + p.row * 9) * step
+			p.y = height * (0.42 + p.row * 0.22) + math.sin(p.x * 0.022 + now * 1.3 + p.row * 2) * 24
+		elseif effect == 'Warp' then
+			p.distance = p.distance + (10 + p.distance * 0.55) * step
+			local x = width / 2 + math.cos(p.angle) * p.distance
+			local y = height / 2 + math.sin(p.angle) * p.distance
+			if x < 10 or x > width - 10 or y < 10 or y > height - 10 then
+				p.angle, p.distance = Random(0, math.pi * 2), Random(8, 40)
+				x, y = width / 2 + math.cos(p.angle) * p.distance, height / 2 + math.sin(p.angle) * p.distance
+			end
+			p.x, p.y = x, y
+			local size = 1 + p.distance / 90
+			p.dot.Size = UDim2.fromOffset(size, size)
+			p.dot.BackgroundTransparency = math.max(0.8 - p.distance / 150, 0.05)
+		else
+			p.x = p.x + p.vx * step
+			p.y = p.y + p.vy * step
+			if (p.phase * 10 + ticks) % 3 < 1 then
+				p.dot.BackgroundTransparency = 0.35 + 0.3 * math.sin(now * 2 + p.phase)
+			end
+		end
+		-- wrap round the edges
+		if p.x < 10 then p.x = width - 10 elseif p.x > width - 10 then p.x = 10 end
+		if p.y < 10 then p.y = height - 10 elseif p.y > height - 10 then p.y = 10 end
 	end
 
 	local pointer
@@ -711,22 +859,17 @@ local function CreateBackdrop(main, width, height, count, scale, Connect, adapti
 			pointer = Vector2.new(input.Position.X, input.Position.Y)
 		end
 	end)
-
+	-- a finger lifting should not leave an invisible cursor behind
 	Connect(UserInputService.InputEnded, function(input)
 		if input.UserInputType == Enum.UserInputType.Touch then
 			pointer = nil
 		end
 	end)
 
-	local limit = #particles
-	local active = #particles
-	local lineCap = #lines
-	local frames, elapsed = 0, 0
-
-	-- push particles away from a point
+	-- push particles away from a point; they drift back afterwards
 	local function Blast(x, y, force)
 		for _, p in ipairs(particles) do
-			local dx, dy = p.x - x, p.y - y
+			local dx, dy = p.x + p.ox - x, p.y + p.oy - y
 			local distance = math.sqrt(dx * dx + dy * dy)
 			if distance > 0.1 and distance < 160 then
 				local push = (1 - distance / 160) * force
@@ -743,8 +886,6 @@ local function CreateBackdrop(main, width, height, count, scale, Connect, adapti
 		end
 	end)
 
-	local style = 'Network'
-	local used, shown, ticks = 0, 0, 0
 	local function Link(ax, ay, bx, by, reach)
 		local dx, dy = bx - ax, by - ay
 		-- compare squares first, so most pairs never need a square root
@@ -764,6 +905,38 @@ local function CreateBackdrop(main, width, height, count, scale, Connect, adapti
 		end
 	end
 
+	local function HideCursor()
+		if cursorShown then
+			cursorShown = false
+			glow.Visible = false
+			for _, point in ipairs(tail) do
+				point.dot.Visible = false
+			end
+		end
+	end
+
+	local function Cursor(x, y, step)
+		if not cursorShown then
+			cursorShown = true
+			glow.Visible = true
+			glowX, glowY = x, y
+			for _, point in ipairs(tail) do
+				point.x, point.y = x, y
+				point.dot.Visible = true
+			end
+		end
+		local follow = math.min(step * 14, 1)
+		glowX, glowY = glowX + (x - glowX) * follow, glowY + (y - glowY) * follow
+		glow.Position = UDim2.fromOffset(glowX, glowY)
+		local leadX, leadY = x, y
+		for _, point in ipairs(tail) do
+			point.x = point.x + (leadX - point.x) * math.min(step * 20, 1)
+			point.y = point.y + (leadY - point.y) * math.min(step * 20, 1)
+			point.dot.Position = UDim2.fromOffset(point.x, point.y)
+			leadX, leadY = point.x, point.y
+		end
+	end
+
 	local waited = 0
 	Connect(RunService.RenderStepped, function(delta)
 		if not main.Visible or not layer.Visible then
@@ -776,15 +949,16 @@ local function CreateBackdrop(main, width, height, count, scale, Connect, adapti
 			return
 		end
 		local step = math.min(waited, 0.1)
-		-- drop particles when the frame rate is low, bring them back when it recovers
 		waited = 0
+		ticks = ticks + 1
+		-- drop particles when the frame rate is low, bring them back when it recovers
 		if adaptive and elapsed >= 2 then
 			local rate = frames / elapsed
 			frames, elapsed = 0, 0
 			if rate < 40 then
-				active = math.max(math.min(10, limit), math.floor(active * 0.7))
+				active = math.max(math.min(10, amount), math.floor(active * 0.7))
 			elseif rate > 52 then
-				active = math.min(limit, active + 3)
+				active = math.min(amount, active + 3)
 			end
 			lineCap = math.min(#lines, math.floor(active * 1.5))
 			for index, p in ipairs(particles) do
@@ -792,66 +966,64 @@ local function CreateBackdrop(main, width, height, count, scale, Connect, adapti
 			end
 		end
 
-		untilComet = untilComet - step
-		if untilComet <= 0 and active == limit then
-			untilComet = 3 + math.random() * 4
-			local x, y = math.random(50, width - 200), math.random(30, height - 110)
-			comet.Position = UDim2.fromOffset(x, y)
-			comet.BackgroundTransparency = 0
-			Tween(comet, { Position = UDim2.fromOffset(x + 145, y + 68), BackgroundTransparency = 1 },
-				0.8, Enum.EasingStyle.Sine)
+		if comet.Visible then
+			untilComet = untilComet - step
+			if untilComet <= 0 and active == amount and amount > 0 then
+				untilComet = Random(3, 7)
+				local x, y = Random(50, width - 200), Random(30, height - 110)
+				comet.Position = UDim2.fromOffset(x, y)
+				comet.BackgroundTransparency = 0
+				Tween(comet, { Position = UDim2.fromOffset(x + 145, y + 68), BackgroundTransparency = 1 },
+					0.8, Enum.EasingStyle.Sine)
+			end
 		end
 
 		local mouseX, mouseY
-		if pointer and scale.Scale > 0 then
+		if cursorOn and pointer and scale.Scale > 0 then
 			local offset = (pointer - layer.AbsolutePosition) / scale.Scale
 			if offset.X > 0 and offset.Y > 0 and offset.X < width and offset.Y < height then
 				mouseX, mouseY = offset.X, offset.Y
 			end
 		end
+		if mouseX then
+			Cursor(mouseX, mouseY, step)
+		else
+			HideCursor()
+		end
 
 		local now = os.clock()
-		ticks = ticks + 1
+		local fade = math.max(1 - step * 2.5, 0)
+		-- fireflies are drawn to the cursor, everything else makes way for it
+		local pull = effect == 'Fireflies' and -2 or 5
 		for index = 1, active do
 			local p = particles[index]
+			Move(p, step, now)
 			if mouseX then
-				local dx, dy = p.x - mouseX, p.y - mouseY
+				local dx, dy = p.x + p.ox - mouseX, p.y + p.oy - mouseY
 				local distance = math.sqrt(dx * dx + dy * dy)
-				if distance > 0.1 and distance < 60 then
-					local force = (60 - distance) * 5 * step
+				if distance > 8 and distance < 70 then
+					local force = (70 - distance) * pull * step
 					p.pushX = p.pushX + dx / distance * force
 					p.pushY = p.pushY + dy / distance * force
 				end
 			end
-			local vx, vy = p.vx, p.vy
-			if style == 'Snow' then
-				vx, vy = math.sin(now + p.phase) * 9, 12 + p.phase * 4
-			elseif style == 'Embers' then
-				vx, vy = math.sin(now * 2 + p.phase) * 14, -(20 + p.phase * 6)
-			end
-			p.x = p.x + (vx + p.pushX * 4) * step
-			p.y = p.y + (vy + p.pushY * 4) * step
-			local fade = math.max(1 - step * 3, 0)
+			p.ox = (p.ox + p.pushX * 4 * step) * fade
+			p.oy = (p.oy + p.pushY * 4 * step) * fade
 			p.pushX, p.pushY = p.pushX * fade, p.pushY * fade
-			-- wrap round the edges
-			if p.x < 8 then p.x = width - 8 elseif p.x > width - 8 then p.x = 8 end
-			if p.y < 8 then p.y = height - 8 elseif p.y > height - 8 then p.y = 8 end
-			p.dot.Position = UDim2.fromOffset(p.x, p.y)
-			-- the twinkle is subtle, so a third of the dots per update is plenty
-			if (index + ticks) % 3 == 0 then
-				p.dot.BackgroundTransparency = 0.35 + 0.3 * math.sin(now * 2 + p.phase)
-			end
+			p.dot.Position = UDim2.fromOffset(math.clamp(p.x + p.ox, 10, width - 10),
+				math.clamp(p.y + p.oy, 10, height - 10))
 		end
 
 		used = 0
-		if style == 'Network' then
+		if effect == 'Constellation' then
 			for a = 1, active do
 				local p = particles[a]
+				local x, y = p.x + p.ox, p.y + p.oy
 				if mouseX then
-					Link(p.x, p.y, mouseX, mouseY, 100)
+					Link(x, y, mouseX, mouseY, 100)
 				end
 				for b = a + 1, active do
-					Link(p.x, p.y, particles[b].x, particles[b].y, 58)
+					Link(x, y, particles[b].x + particles[b].ox, particles[b].y + particles[b].oy, 58)
 				end
 			end
 		end
@@ -862,27 +1034,24 @@ local function CreateBackdrop(main, width, height, count, scale, Connect, adapti
 		shown = used
 	end)
 
-	local function SetAmount(amount)
-		limit = math.min(amount, #particles)
-		active = limit
-		lineCap = math.min(#lines, math.floor(limit * 1.5))
-		for index, p in ipairs(particles) do
-			p.dot.Visible = index <= limit
-		end
-	end
-
-	local function SetStyle(name)
-		style = name
-		for index, p in ipairs(particles) do
-			if name == 'Snow' then
-				p.dot.BackgroundColor3 = White
-			else
-				p.dot.BackgroundColor3 = index % 3 == 0 and Theme.AccentAlt or Theme.Accent
+	return {
+		layer = layer,
+		Blast = Blast,
+		SetAmount = function(value)
+			amount = math.floor(value)
+			Rebuild()
+		end,
+		SetEffect = function(name)
+			effect = name
+			Rebuild()
+		end,
+		SetCursor = function(state)
+			cursorOn = state
+			if not state then
+				HideCursor()
 			end
 		end
-	end
-
-	return { layer = layer, Blast = Blast, SetAmount = SetAmount, SetStyle = SetStyle }
+	}
 end
 
 -- Library:Message('text') or Library:Message({ Title, Text, Type, Buttons, Duration })
@@ -1087,7 +1256,10 @@ function Library:CreateWindow(options)
 	local particleAmount = math.clamp(tonumber(prefs.particles) or defaultParticles, 0, 60)
 	local userScale = math.clamp(tonumber(prefs.size) or 1, 0.8, 1.2)
 	local repaints = {} -- things to redraw after a theme change
-	local styleName = (prefs.style == 'Snow' or prefs.style == 'Embers') and prefs.style or 'Network'
+	-- the particle effect follows the theme
+	local defaultEffect = ThemeEffects[type(options.Theme) == 'string' and options.Theme or 'Violet']
+		or 'Constellation'
+	local effectName = ThemeEffects[prefs.theme] or defaultEffect
 	local trailOn = animated
 	if type(prefs.trail) == 'boolean' then
 		trailOn = prefs.trail
@@ -1186,70 +1358,10 @@ function Library:CreateWindow(options)
 		scale.Scale = FitScale()
 	end)
 
-	local backdrop = CreateBackdrop(main, width, height, 60, scale, Connect, options.AutoQuality ~= false)
+	local backdrop = CreateBackdrop(main, width, height, scale, Connect, options.AutoQuality ~= false)
+	backdrop.SetEffect(effectName)
 	backdrop.SetAmount(particleAmount)
-	backdrop.SetStyle(styleName)
-
-	-- comet trail behind the mouse, drawn above everything (frames do not block clicks)
-	local overlay = Box(main, UDim2.fromOffset(width, height), nil, false)
-	overlay.ZIndex = 6
-	local trail = {}
-	for index = 1, 10 do
-		local dot = Dot(overlay, 8 - math.floor(index * 0.6), index % 2 == 0 and Theme.AccentAlt or Theme.Accent,
-			0.15 + index * 0.075)
-		dot.Visible = false
-		trail[index] = { dot = dot, x = 0, y = 0 }
-	end
-	local mouse
-	local trailing = false
-	Connect(UserInputService.InputChanged, function(input)
-		if input.UserInputType == Enum.UserInputType.MouseMovement then
-			mouse = Vector2.new(input.Position.X, input.Position.Y)
-		end
-	end)
-	local function HideTrail()
-		if trailing then
-			trailing = false
-			for _, point in ipairs(trail) do
-				point.dot.Visible = false
-			end
-		end
-	end
-	Connect(RunService.RenderStepped, function(delta)
-		if not trailOn or not mouse or not main.Visible or scale.Scale <= 0 then
-			HideTrail()
-			return
-		end
-		local offset = (mouse - overlay.AbsolutePosition) / scale.Scale
-		if offset.X < 0 or offset.Y < 0 or offset.X > width or offset.Y > main.AbsoluteSize.Y / scale.Scale then
-			HideTrail()
-			return
-		end
-		local follow = math.min(delta * 28, 1)
-		local x, y = offset.X, offset.Y
-		local moving = false
-		for _, point in ipairs(trail) do
-			if not trailing then
-				point.x, point.y = x, y
-			end
-			local dx, dy = x - point.x, y - point.y
-			if dx * dx + dy * dy > 0.3 then
-				moving = true
-				point.x, point.y = point.x + dx * follow, point.y + dy * follow
-				point.dot.Position = UDim2.fromOffset(point.x, point.y)
-				point.dot.Visible = true
-			else
-				point.dot.Visible = false
-			end
-			x, y = point.x, point.y
-		end
-		trailing = true
-		if not moving then
-			for _, point in ipairs(trail) do
-				point.dot.Visible = false
-			end
-		end
-	end)
+	backdrop.SetCursor(trailOn)
 	backdrop.layer.Visible = particleAmount > 0
 
 	-- Ripple where a button was pressed
@@ -1515,6 +1627,56 @@ function Library:CreateWindow(options)
 		end
 	end
 
+	-- a solid sheet in theme colours that covers the window while it folds
+	local cover = Box(main, UDim2.fromScale(1, 1), nil, White, 14)
+	cover.ZIndex = 8
+	cover.Visible = false
+	Gradient(cover).Rotation = 25
+
+	local transition -- set while the window is folding or unfolding
+	local function Settle()
+		if not transition then
+			return
+		end
+		for _, tween in ipairs(transition.tweens) do
+			tween:Cancel()
+		end
+		main.Size = transition.size
+		main.Position = transition.position
+		cover.Visible = false
+		topbar.Visible = true
+		body.Visible = true
+		backdrop.layer.Visible = not minimized and particleAmount > 0
+		transition = nil
+	end
+
+	local function Animate(object, goal, time, direction)
+		local tween = TweenService:Create(object, TweenInfo.new(time, Enum.EasingStyle.Quart, direction), goal)
+		tween:Play()
+		table.insert(transition.tweens, tween)
+	end
+
+	-- resize the window around its centre
+	local function Fold(foldWidth, foldHeight, time, direction)
+		local position = transition.position
+		local lift = (transition.size.Y.Offset - foldHeight) * scale.Scale / 2
+		local goal = {
+			Size = UDim2.fromOffset(foldWidth, foldHeight),
+			Position = UDim2.new(position.X.Scale, position.X.Offset, position.Y.Scale, position.Y.Offset + lift)
+		}
+		if time == 0 then
+			main.Size, main.Position = goal.Size, goal.Position
+		else
+			Animate(main, goal, time, direction)
+		end
+	end
+
+	local function ShowContents(state)
+		topbar.Visible = state
+		body.Visible = state
+		backdrop.layer.Visible = state and not minimized and particleAmount > 0
+	end
+
 	local visibilityChange = 0
 	local function SetHidden(state)
 		visibilityChange = visibilityChange + 1
@@ -1528,30 +1690,85 @@ function Library:CreateWindow(options)
 			return
 		end
 		reopen.Visible = hidden and UserInputService.TouchEnabled
+		Settle()
+
+		local function After(delay, callback)
+			task.delay(delay, function()
+				if change == visibilityChange and not destroyed then
+					callback()
+				end
+			end)
+		end
+		local function Begin()
+			scale.Scale = FitScale()
+			transition = {
+				size = minimized and UDim2.fromOffset(width, topHeight) or size,
+				position = main.Position,
+				tweens = {}
+			}
+		end
+
 		if hidden then
 			local function Finish()
-				if change ~= visibilityChange or destroyed then
-					return
-				end
 				main.Visible = false
-				scale.Scale = FitScale()
+				Settle()
 				SetPlaying(false) -- nothing keeps animating out of sight
 			end
-			if effects and main.Visible then
-				Tween(scale, { Scale = FitScale() * 0.86 }, 0.16)
-				task.delay(0.16, Finish)
-			else
+			if not effects or not main.Visible then
 				Finish()
+				return
 			end
+			Begin()
+			cover.Visible = true
+			cover.BackgroundTransparency = 1
+			Animate(cover, { BackgroundTransparency = 0 }, 0.12, Enum.EasingDirection.Out)
+			After(0.12, function()
+				ShowContents(false)
+				-- fold into a line of light...
+				Fold(width, 3, 0.22, Enum.EasingDirection.InOut)
+				After(0.22, function()
+					local center = main.AbsolutePosition - gui.AbsolutePosition + main.AbsoluteSize / 2
+					-- ...which pulls into a point and bursts
+					Fold(0, 3, 0.18, Enum.EasingDirection.In)
+					After(0.18, function()
+						Finish()
+						local point = UDim2.fromOffset(center.X, center.Y)
+						Burst(gui, point, 22, 45)
+						local flash = Dot(gui, 8, White)
+						flash.Position = point
+						flash.ZIndex = 5
+						Tween(flash, { Size = UDim2.fromOffset(130, 130), BackgroundTransparency = 1 }, 0.35)
+						task.delay(0.4, flash.Destroy, flash)
+					end)
+				end)
+			end)
 		else
-			main.Visible = true
 			SetPlaying(true)
-			if effects and currentTab then
-				currentTab.Sweep()
+			if not effects or main.Visible then
+				main.Visible = true
+				return
 			end
-			scale.Scale = FitScale() * 0.92
-			Tween(scale, { Scale = FitScale() }, 0.3, Enum.EasingStyle.Back)
-			task.delay(0.3, Shockwave)
+			Begin()
+			ShowContents(false)
+			cover.Visible = true
+			cover.BackgroundTransparency = 0
+			Fold(0, 3, 0)
+			main.Visible = true
+			Fold(width, 3, 0.16, Enum.EasingDirection.Out)
+			After(0.16, function()
+				Fold(width, transition.size.Y.Offset, 0.26, Enum.EasingDirection.Out)
+				After(0.26, function()
+					ShowContents(true)
+					Animate(cover, { BackgroundTransparency = 1 }, 0.25, Enum.EasingDirection.Out)
+					if currentTab then
+						currentTab.Sweep()
+					end
+					After(0.25, function()
+						Settle()
+						Shockwave()
+					end)
+				end)
+			end)
 		end
 	end
 
@@ -1560,7 +1777,7 @@ function Library:CreateWindow(options)
 	end)
 
 	Connect(minimize.MouseButton1Click, function()
-		if not ready then
+		if not ready or transition then
 			return
 		end
 		minimized = not minimized
@@ -1706,35 +1923,6 @@ function Library:CreateWindow(options)
 
 		local this = { rows = {}, sections = {} }
 
-		-- the tab name unscrambles itself when picked (plain ASCII names only)
-		local decoding = 0
-		local function Decode()
-			local text = tostring(name or 'Tab')
-			if string.find(text, '[^ -~]') then
-				return
-			end
-			decoding = decoding + 1
-			local turn = decoding
-			task.spawn(function()
-				local glyphs = '#%&*+=?<>/'
-				for shown = 0, #text - 1 do
-					if turn ~= decoding or not caption.Parent then
-						return
-					end
-					local scrambled = string.sub(text, 1, shown)
-					for _ = shown + 1, #text do
-						local pick = math.random(1, #glyphs)
-						scrambled = scrambled .. string.sub(glyphs, pick, pick)
-					end
-					caption.Text = scrambled
-					task.wait(0.025)
-				end
-				if turn == decoding then
-					caption.Text = text
-				end
-			end)
-		end
-
 		-- light sweeps down the rows one after another
 		function this.Sweep()
 			if not effects then
@@ -1807,8 +1995,7 @@ function Library:CreateWindow(options)
 			if effects then
 				badgePop.Scale = 0.55
 				Tween(badgePop, { Scale = 1 }, 0.35, Enum.EasingStyle.Back)
-				Decode()
-				this.Sweep()
+					this.Sweep()
 			end
 		end
 
@@ -1826,7 +2013,7 @@ function Library:CreateWindow(options)
 			frame.ClipsDescendants = true
 			frame.LayoutOrder = order
 			-- slightly see-through so the particles show behind it
-			frame.BackgroundTransparency = 0.08
+			frame.BackgroundTransparency = 0.14
 			local outline = Stroke(frame)
 			local accentBar
 			if not plain then
@@ -2639,7 +2826,7 @@ function Library:CreateWindow(options)
 		for _, repaint in ipairs(repaints) do
 			repaint()
 		end
-		backdrop.SetStyle(styleName)
+		backdrop.SetEffect(effectName)
 	end
 
 	local panel = Create('ScrollingFrame', {
@@ -2725,13 +2912,17 @@ function Library:CreateWindow(options)
 		}, preview):SetAttribute('VantaKeep', true)
 
 		local caption = Label(choice, name, 11, Theme.Text, Enum.Font.GothamBold)
-		caption.Position = UDim2.fromOffset(35, 0)
-		caption.Size = UDim2.new(1, -38, 1, 0)
+		caption.Position = UDim2.fromOffset(35, 3)
+		caption.Size = UDim2.new(1, -38, 0, 15)
+		local effectCaption = Label(choice, ThemeEffects[name], 9, Theme.Muted, Enum.Font.Gotham)
+		effectCaption.Position = UDim2.fromOffset(35, 18)
+		effectCaption.Size = UDim2.new(1, -38, 0, 12)
 
 		table.insert(refreshers, function()
 			outline.Transparency = prefs.theme == name and 0 or 1
 		end)
 		Connect(choice.MouseButton1Click, function()
+			effectName = ThemeEffects[name]
 			Retheme(palette)
 			SavePref('theme', name)
 			Refresh()
@@ -2783,33 +2974,22 @@ function Library:CreateWindow(options)
 		SavePref('particles', amount)
 	end)
 
-	local function SetStyle(value)
-		styleName = value
-		backdrop.SetStyle(value)
-	end
-
-	Choices(4, 'Particle style', { { 'Network', 'Network' }, { 'Snow', 'Snow' }, { 'Embers', 'Embers' } }, function()
-		return styleName
-	end, function(value)
-		SetStyle(value)
-		SavePref('style', value)
-	end)
-
-	Choices(5, 'Cursor trail', { { 'Off', false }, { 'On', true } }, function()
+	Choices(4, 'Cursor light', { { 'Off', false }, { 'On', true } }, function()
 		return trailOn
 	end, function(state)
 		trailOn = state
+		backdrop.SetCursor(state)
 		SavePref('trail', state)
 	end)
 
-	Choices(6, 'Click effects', { { 'Off', false }, { 'On', true } }, function()
+	Choices(5, 'Click effects', { { 'Off', false }, { 'On', true } }, function()
 		return effects
 	end, function(state)
 		SetEffects(state)
 		SavePref('effects', state)
 	end)
 
-	Choices(7, 'Menu size', { { 'Small', 0.85 }, { 'Normal', 1 }, { 'Large', 1.15 } }, function()
+	Choices(6, 'Menu size', { { 'Small', 0.85 }, { 'Normal', 1 }, { 'Large', 1.15 } }, function()
 		return userScale
 	end, function(value)
 		SetSize(value)
@@ -2823,7 +3003,7 @@ function Library:CreateWindow(options)
 			toggleKey = Enum.KeyCode[prefs.key]
 		end)
 	end
-	local keyCard = Card(8, 42)
+	local keyCard = Card(7, 42)
 	local keyLabel = Label(keyCard, 'Menu key', 12)
 	keyLabel.Position = UDim2.fromOffset(12, 0)
 	keyLabel.Size = UDim2.new(0, 130, 1, 0)
@@ -2848,16 +3028,17 @@ function Library:CreateWindow(options)
 	end)
 
 	local reset = TextButtonIn(panel, 'Reset to defaults', UDim2.new(1, 0, 0, 32))
-	reset.LayoutOrder = 9
+	reset.LayoutOrder = 8
 	Connect(reset.MouseButton1Click, function()
 		table.clear(prefs)
 		Remember('__vanta', prefs)
+		effectName = defaultEffect
 		Retheme(basePalette)
 		SetParticles(defaultParticles)
 		SetEffects(animated)
 		SetSize(1)
-		SetStyle('Network')
 		trailOn = animated
+		backdrop.SetCursor(trailOn)
 		toggleKey = defaultKey
 		keyButton.Text = toggleKey.Name
 		Refresh()
