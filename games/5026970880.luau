@@ -242,7 +242,7 @@ end)
 
 local function setupCharacter(char)
 	character = char
-	
+
 	local function update()
 		if not character:GetAttribute('IsDiving') and stats['removeDiveCooldown'] then
 			character:SetAttribute('Can_Dive', true)
@@ -254,3 +254,4 @@ local function setupCharacter(char)
 end
 
 player.CharacterAdded:Connect(setupCharacter)
+setupCharacter(character)
