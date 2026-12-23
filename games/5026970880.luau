@@ -4,7 +4,7 @@ local runservice = game:GetService('RunService')
 local players = game:GetService('Players')
 
 local player = players.LocalPlayer
-
+local character = player.Character or player.CharacterAdded:Wait()
 
 -- library
 local library = loadstring(game:HttpGet(
@@ -32,6 +32,7 @@ local stats = {
 	diveCooldown = 3,
 	antiPumpkin = false,
 	revealStreaks = false,
+	removeDiveCooldown = false,
 }
 
 local playerGui = player:WaitForChild('PlayerGui')
@@ -133,6 +134,17 @@ playerTAB:CreateButton({
 })
 
 
+-- BABY TAB --
+
+babyTAB:CreateToggle({
+	Name = 'Remove Dive Cooldown',
+	Description = "Remove Diving's Cooldown",
+	Default = false,
+	Callback = function(value)
+		stats['removeDiveCooldown'] = value
+	end
+})
+
 
 
 -- CONNECTIONS AND OTHERS --
@@ -224,3 +236,20 @@ window:Connect(workspace.Games_Folder.Active_Games.DescendantAdded, function(v)
 		v.CanTouch = stats['ventDamage']
 	end
 end)
+
+-- REMOVE DIVE COOLDOWN
+
+local function setupCharacter(char)
+	character = char
+	
+	local function update()
+		if not character:GetAttribute('IsDiving') and stats['removeDiveCooldown'] then
+			character:SetAttribute('Can_Dive', true)
+		end
+	end
+
+	character:GetAttributeChangedSignal('IsDiving'):Connect(update)
+	update()
+end
+
+player.CharacterAdded:Connect(setupCharacter)
