@@ -47,13 +47,6 @@ local espFolder
 
 -- SHARED BUTTONS --
 
-local antiPumpkin = babyTAB:CreateToggle({
-	Name = 'Anti Pumpkin',
-	Description = "Disables the Pumpkin Trap's affects.",
-	Callback = function(value)
-		stats['antiPumpkin'] = value
-	end
-})
 
 local reach = chefTAB:CreateSlider({
 	Name = 'Reach',
@@ -77,6 +70,14 @@ local ventDamage = babyTAB:CreateToggle({
 				v.CanTouch = value
 			end
 		end
+	end
+})
+
+local antiPumpkin = babyTAB:CreateToggle({
+	Name = 'Anti Pumpkin',
+	Description = "Disables the Pumpkin Trap's affects.",
+	Callback = function(value)
+		stats['antiPumpkin'] = value
 	end
 })
 
