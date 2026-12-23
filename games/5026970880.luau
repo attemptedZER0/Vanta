@@ -245,7 +245,9 @@ local function setupCharacter(char)
 
 	local function update()
 		if not character:GetAttribute('IsDiving') and stats['removeDiveCooldown'] then
-			character:SetAttribute('Can_Dive', true)
+			task.delay(0.1, function()
+				character:SetAttribute('Can_Dive', true)
+			end)
 		end
 	end
 
