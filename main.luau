@@ -21,7 +21,7 @@ local Theme = {
 
 -- options.Theme = one of these names, or a table that overrides any Theme colour.
 -- Users can also pick one in Vanta Settings (click the profile picture).
-local PresetOrder = { 'Violet', 'Ocean', 'Ember', 'Rose', 'Mint', 'Crimson', 'Gold', 'Sunset', 'Mono', 'Midnight', 'Grill' }
+local PresetOrder = { 'Violet', 'Ocean', 'Ember', 'Rose', 'Mint', 'Crimson', 'Gold', 'Sunset', 'Mono', 'Midnight' }
 local Presets = {}
 Presets.Violet = {
 	Accent = Color3.fromRGB(139, 108, 255),
@@ -142,19 +142,6 @@ Presets.Midnight = {
 	Border = Color3.fromRGB(33, 33, 48),
 	Muted = Color3.fromRGB(150, 152, 178),
 	Text = Color3.fromRGB(240, 240, 247)
-}
-
-Presets.Grill = {
-	Accent = Color3.fromRGB(255, 176, 46),
-	AccentAlt = Color3.fromRGB(232, 72, 52),
-	Background = Color3.fromRGB(23, 19, 18),
-	Secondary = Color3.fromRGB(31, 25, 23),
-	Element = Color3.fromRGB(42, 34, 31),
-	Hover = Color3.fromRGB(54, 43, 38),
-	Input = Color3.fromRGB(70, 56, 49),
-	Border = Color3.fromRGB(82, 65, 55),
-	Muted = Color3.fromRGB(190, 172, 160),
-	Text = Color3.fromRGB(255, 244, 228)
 }
 
 local White = Color3.new(1, 1, 1)
@@ -661,7 +648,7 @@ end
 -- every theme has its own particle effect
 local ThemeEffects = {
 	Violet = 'Constellation', Ocean = 'Bubbles', Ember = 'Embers', Rose = 'Petals', Mint = 'Fireflies',
-	Crimson = 'Rain', Gold = 'Sparkles', Sunset = 'Waves', Mono = 'Snow', Midnight = 'Constellation', Grill = 'Embers'
+	Crimson = 'Rain', Gold = 'Sparkles', Sunset = 'Waves', Mono = 'Snow', Midnight = 'Constellation'
 }
 
 -- Aurora glows, themed particles and a cursor light, all behind the window content
@@ -2027,16 +2014,12 @@ function Library:CreateWindow(options)
 
 		local function CreateElement(elementHeight, searchText, plain)
 			order = order + 1
-			local frame = Box(page, UDim2.new(1, 0, 0, elementHeight), nil, Theme.Element, 12)
-			Create('UIGradient', {
-				Rotation = 90,
-				Color = ColorSequence.new(White, Color3.fromRGB(212, 212, 212))
-			}, frame)
+			local frame = Box(page, UDim2.new(1, 0, 0, elementHeight), nil, Theme.Element, 9)
 			frame.ClipsDescendants = true
 			frame.LayoutOrder = order
 			-- slightly see-through so the particles show behind it
 			frame.BackgroundTransparency = 0.14
-			local outline = Stroke(frame, Theme.Border, 0.45)
+			local outline = Stroke(frame)
 			local accentBar
 			if not plain then
 				accentBar = Box(frame, UDim2.fromOffset(3, 0), UDim2.fromOffset(0, elementHeight / 2), White, 3)
@@ -2094,7 +2077,7 @@ function Library:CreateWindow(options)
 			end)
 			Connect(frame.MouseLeave, function()
 				Tween(frame, { BackgroundColor3 = Theme.Element })
-				Tween(outline, { Transparency = 0.45, Color = Theme.Border })
+				Tween(outline, { Transparency = 0, Color = Theme.Border })
 				if accentBar then
 					Tween(accentBar, { Size = UDim2.fromOffset(3, 0) })
 				end
@@ -2134,7 +2117,7 @@ function Library:CreateWindow(options)
 
 		function tab:CreateSection(text)
 			order = order + 1
-			local section = Label(page, text or 'Section', 13, Theme.Accent, Enum.Font.GothamBlack)
+			local section = Label(page, text or 'Section', 12, Theme.Muted, Enum.Font.GothamBold)
 			section.Size = UDim2.new(1, 0, 0, 24)
 			section.LayoutOrder = order
 			section.TextYAlignment = Enum.TextYAlignment.Bottom
@@ -2351,17 +2334,15 @@ function Library:CreateWindow(options)
 			local number = Input(frame, UDim2.fromOffset(64, 22), UDim2.new(1, -76, 0, 7), Format(value))
 			number.TextColor3 = Theme.Accent
 			number.Font = Enum.Font.GothamBold
-			number.BackgroundColor3 = Theme.Input
-			number:FindFirstChildOfClass('UICorner').CornerRadius = UDim.new(1, 0)
 
 			local hitbox = Button(frame, UDim2.new(1, -28, 0, 20), UDim2.fromOffset(14, top))
-			local bar = Box(hitbox, UDim2.new(1, 0, 0, 8), UDim2.new(0, 0, 0.5, -4), Theme.Input, 8)
+			local bar = Box(hitbox, UDim2.new(1, 0, 0, 6), UDim2.new(0, 0, 0.5, -3), Theme.Input, 6)
 			local fill = Box(bar, UDim2.fromScale((value - minimum) / range, 1), nil, White, 6)
 			Gradient(fill)
-			local knob = Box(bar, UDim2.fromOffset(14, 14), UDim2.fromScale((value - minimum) / range, 0.5), White, 14)
+			local knob = Box(bar, UDim2.fromOffset(12, 12), UDim2.fromScale((value - minimum) / range, 0.5), White, 12)
 			knob.AnchorPoint = Vector2.new(0.5, 0.5)
-			local knobGlow = Stroke(knob, Theme.Accent, 0)
-			knobGlow.Thickness = 3
+			local knobGlow = Stroke(knob, Theme.Accent, 0.55)
+			knobGlow.Thickness = 2
 
 			local function Show(newValue)
 				value = newValue
@@ -2401,14 +2382,14 @@ function Library:CreateWindow(options)
 			end
 			Draggable(hitbox, function(input)
 				page.ScrollingEnabled = false
-				Tween(knob, { Size = UDim2.fromOffset(18, 18) })
+				Tween(knob, { Size = UDim2.fromOffset(16, 16) })
 				Tween(knobGlow, { Thickness = 6, Transparency = 0.7 })
 				Tween(number, { TextSize = 15 }, 0.2, Enum.EasingStyle.Back)
 				Update(input)
 			end, Update, function()
 				page.ScrollingEnabled = true
-				Tween(knob, { Size = UDim2.fromOffset(14, 14) })
-				Tween(knobGlow, { Thickness = 3, Transparency = 0 })
+				Tween(knob, { Size = UDim2.fromOffset(12, 12) })
+				Tween(knobGlow, { Thickness = 2, Transparency = 0.55 })
 				Tween(number, { TextSize = 12 })
 			end)
 			Connect(number.FocusLost, function()
