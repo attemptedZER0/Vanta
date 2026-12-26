@@ -1450,7 +1450,7 @@ function Library:CreateWindow(options)
 	end
 	Box(body, UDim2.new(0, 1, 1, 0), UDim2.fromOffset(sideWidth, 0), Theme.Border)
 
-	local dragStart, startPosition
+	local dragStart, startPosition, dragGoal
 	local saved = settings.window
 	if type(saved) == 'table' and tonumber(saved.x) and tonumber(saved.y) then
 		local x, y = saved.x, saved.y
@@ -1466,10 +1466,13 @@ function Library:CreateWindow(options)
 		dragStart, startPosition = input.Position, main.Position
 	end, function(input)
 		local delta = input.Position - dragStart
-		main.Position = UDim2.new(startPosition.X.Scale, startPosition.X.Offset + delta.X,
+		dragGoal = UDim2.new(startPosition.X.Scale, startPosition.X.Offset + delta.X,
 			startPosition.Y.Scale, startPosition.Y.Offset + delta.Y)
+		Tween(main, { Position = dragGoal }, 0.14, Enum.EasingStyle.Quad)
 	end, function()
-		Remember('window', { x = main.Position.X.Offset, y = main.Position.Y.Offset })
+		if dragGoal then
+			Remember('window', { x = dragGoal.X.Offset, y = dragGoal.Y.Offset })
+		end
 	end)
 
 	-- Sidebar
@@ -1931,13 +1934,15 @@ function Library:CreateWindow(options)
 			local shown = 0
 			for _, row in ipairs(this.rows) do
 				if not row.plain and row.frame.Visible then
+					row.frame.BackgroundTransparency = 1
 					task.delay(shown * 0.045, function()
+						Tween(row.frame, { BackgroundTransparency = 0.14 }, 0.3)
 						if row.frame.Parent then
 							Shine(row.frame)
 						end
 					end)
 					shown = shown + 1
-					if shown >= 8 then
+					if shown >= 12 then
 						break
 					end
 				end
@@ -2051,6 +2056,18 @@ function Library:CreateWindow(options)
 				plain = plain,
 				text = string.lower(tostring(searchText or ''))
 			})
+			if not plain then
+				Connect(frame.InputBegan, function(input)
+					if effects and IsPress(input) then
+						Tween(outline, { Thickness = 2.5, Transparency = 0 }, 0.08)
+					end
+				end)
+				Connect(frame.InputEnded, function(input)
+					if IsPress(input) then
+						Tween(outline, { Thickness = 1 }, 0.35, Enum.EasingStyle.Back)
+					end
+				end)
+			end
 			Connect(frame.MouseEnter, function()
 				Tween(frame, { BackgroundColor3 = Theme.Hover })
 				Tween(outline, { Transparency = 0.35, Color = Theme.Accent })
@@ -2173,7 +2190,12 @@ function Library:CreateWindow(options)
 				Tween(switch, { BackgroundColor3 = value and Theme.Accent or Theme.Input })
 				Tween(glowFill, { BackgroundTransparency = value and 0 or 1 })
 				Tween(switchGlow, { Transparency = value and 0.6 or 1 })
-				Tween(knob, { Position = UDim2.fromOffset(value and 21 or 3, 3) }, 0.3, Enum.EasingStyle.Back)
+				Tween(knob, { Size = UDim2.fromOffset(21, 14),
+					Position = UDim2.fromOffset(value and 14 or 3, 3) }, 0.1)
+				task.delay(0.1, function()
+					Tween(knob, { Size = UDim2.fromOffset(14, 14),
+						Position = UDim2.fromOffset(value and 21 or 3, 3) }, 0.3, Enum.EasingStyle.Back)
+				end)
 			end
 			local group = JoinGroup(config, value, Show)
 
@@ -2325,8 +2347,8 @@ function Library:CreateWindow(options)
 			local function Show(newValue)
 				value = newValue
 				local percent = (value - minimum) / range
-				fill.Size = UDim2.fromScale(percent, 1)
-				knob.Position = UDim2.fromScale(percent, 0.5)
+				Tween(fill, { Size = UDim2.fromScale(percent, 1) }, 0.12, Enum.EasingStyle.Quad)
+				Tween(knob, { Position = UDim2.fromScale(percent, 0.5) }, 0.12, Enum.EasingStyle.Quad)
 				number.Text = Format(value)
 			end
 			local group = JoinGroup(config, value, Show)
@@ -2362,11 +2384,13 @@ function Library:CreateWindow(options)
 				page.ScrollingEnabled = false
 				Tween(knob, { Size = UDim2.fromOffset(16, 16) })
 				Tween(knobGlow, { Thickness = 6, Transparency = 0.7 })
+				Tween(number, { TextSize = 15 }, 0.2, Enum.EasingStyle.Back)
 				Update(input)
 			end, Update, function()
 				page.ScrollingEnabled = true
 				Tween(knob, { Size = UDim2.fromOffset(12, 12) })
 				Tween(knobGlow, { Thickness = 2, Transparency = 0.55 })
+				Tween(number, { TextSize = 12 })
 			end)
 			Connect(number.FocusLost, function()
 				Set((string.match(number.Text, '%-?%d*%.?%d+')))
